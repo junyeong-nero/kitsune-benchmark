@@ -113,12 +113,12 @@ the whole run cost about $8.
 
 All 12 Kitsune attempts passed; these are costs, not failures. Each is filed in the Kitsune repository.
 
-| Lead | Evidence in this run |
-| --- | --- |
-| Fixed cost is still most of the gap to dh1011 | 2,577 vs 904 tokens on each of 57 requests. The five helper tools and the instructions (about 1,270 tokens) now cost more than `browser_run_python` (857). Three of the helpers were never called. |
-| `tab.snapshot()` leaves out visible text by default; `browser_tabs new` and action results include it | `shadow`: the click result showed the new "Selected: …" text, the next `tab.snapshot()` did not, and the agent spent 3 more calls confirming it (6 calls, 48k vs dh1011's 3 calls, 17k). `directory`: one extra read for the same reason. Reproduced on `71e7cd0`. |
-| `browser_take_screenshot` cannot reach a tab a script opened | `shadow`: the tab came from `browser.new_tab()` in a script, so the screenshot showed the viewed tab (`about:blank`). The tool has no `tab_id`. |
-| `browser_tabs new` does not say it returns a snapshot | 7 of 12 attempts opened the fixture with `browser_tabs new`; 3 of them took the same snapshot again in the next script (2 in the same turn). The other 5 used `browser.new_tab()` in a script. Calls per attempt were the same either way (3.7 vs 3.8, on different tasks). |
+| Issue | Lead | Evidence in this run |
+| --- | --- | --- |
+| [kitsune#698](https://github.com/junyeong-nero/kitsune/issues/698) | Fixed cost is still most of the gap to dh1011 | 2,577 vs 904 tokens on each of 57 requests. The five helper tools and the instructions (about 1,270 tokens) now cost more than `browser_run_python` (857). Three of the helpers were never called. |
+| [kitsune#699](https://github.com/junyeong-nero/kitsune/issues/699) | `tab.snapshot()` leaves out visible text by default; `browser_tabs new` and action results include it | `shadow`: the click result showed the new "Selected: …" text, the next `tab.snapshot()` did not, and the agent spent 3 more calls confirming it (6 calls, 48k vs dh1011's 3 calls, 17k). `directory`: one extra read for the same reason. Reproduced on `71e7cd0`. |
+| [kitsune#700](https://github.com/junyeong-nero/kitsune/issues/700) | `browser_take_screenshot` cannot reach a tab a script opened | `shadow`: the tab came from `browser.new_tab()` in a script, so the screenshot showed the viewed tab (`about:blank`). The tool has no `tab_id`. |
+| [kitsune#701](https://github.com/junyeong-nero/kitsune/issues/701) | `browser_tabs new` does not say it returns a snapshot | 7 of 12 attempts opened the fixture with `browser_tabs new`; 3 of them took the same snapshot again in the next script (2 in the same turn). The other 5 used `browser.new_tab()` in a script. Calls per attempt were the same either way (3.7 vs 3.8, on different tasks). |
 
 Not filed:
 
