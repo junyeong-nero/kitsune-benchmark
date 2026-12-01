@@ -195,6 +195,13 @@ uv run --no-project python local.py --execute
   `audit.json` (the bridge's command audit, without typed values or secrets). Start there when a cell fails.
 - `--task` and `--arm` repeat and combine. Stopping rules match the four-way runner; `api_key_source` must be `none`,
   otherwise the cell is recorded as `billing_mismatch` and the run stops.
+- **Opt-in extras (macOS, issue #158):**
+  - `--harness claude-api --allow-api-billing` bills `ANTHROPIC_API_KEY` instead of the subscription;
+    `api_key_source` must then be `ANTHROPIC_API_KEY`.
+  - `--arm mozilla|dh1011|paxxio|foxmcp|sh6drack|spaxe|zenlink` adds other Firefox-family MCP servers
+    ([`local-tasks/family.py`](../local-tasks/family.py)). They need prebuilt checkouts under `BENCH_FAMILY_ROOT`
+    (default `/tmp/mcp158`), and Zen for the last three. See the
+    [2026-12-02 report](results/2026-12-02-firefox-family-local-claude-api.md#setup).
 - **Do not publish the raw output directory.**
 
 ## Analysis and tests

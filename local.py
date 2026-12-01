@@ -19,11 +19,13 @@ import benchmark as bench  # also puts four-way/ on sys.path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / 'local-tasks'))
 from fixture import fixture
+import family
 from framework import runner, transcript
 from framework.arms import binary, surface
 from framework.procs import WINDOWS
 
 ARMS = ('playwright', 'kitsune')
+ALL_ARMS = ARMS + family.ARMS  # other Firefox-family servers (#158); opt in with --arm
 MODEL = bench.MODELS['claude']
 TASKS = json.loads((ROOT / 'local-tasks/tasks.json').read_text(encoding='utf-8'))
 POLICY = ('Use only the designated browser and the rendered fixture UI. No other tabs, profiles, agents, shell commands, '
@@ -32,11 +34,11 @@ POLICY = ('Use only the designated browser and the rendered fixture UI. No other
 PLAYWRIGHT = ROOT / 'node_modules/@playwright/mcp/cli.js'
 
 
-def matrix(tasks=TASKS):
+def matrix(tasks=TASKS, arms=ARMS, harness='claude'):
     for i, task in enumerate(tasks):
-        start = i % len(ARMS)
-        for arm in ARMS[start:] + ARMS[:start]:
-            yield dict(harness='claude', model=MODEL, task=task['id'], arm=arm, timeout=300)
+        start = i % len(arms)
+        for arm in arms[start:] + arms[:start]:
+            yield dict(harness=harness, model=MODEL, task=task['id'], arm=arm, timeout=300)
 
 
 @contextmanager
@@ -45,6 +47,10 @@ def browser(cell, logs):
         # node + the package script: node_modules/.bin holds a .cmd shim on Windows, which a stdio MCP client cannot run.
         yield {'command': shutil.which('node'), 'args': [str(PLAYWRIGHT), '--browser', 'firefox', '--isolated', '--headless',
                                                          '--viewport-size', '1280x720']}
+        return
+    if cell['arm'] in family.ARMS:
+        with family.settings(cell['arm'], logs) as settings:
+            yield settings
         return
     with bench.settings(cell, logs) as settings:
         yield settings
@@ -75,8 +81,9 @@ def attempt(cell, task, settings, executable, log):
     # Pass only on exactly one correct submission: recovering after a wrong one is still a failure.
     graded = 'pass' if submitted == [task['expected']] else 'fail'
     error = 'timeout' if expired else f'agent_exit_{rc}' if rc else None if summary['completed'] else 'incomplete'
-    if summary.get('api_key_source') not in (None, 'none'):
-        error = 'billing_mismatch'  # subscription only; stops the matrix
+    billing = {'claude-api': 'ANTHROPIC_API_KEY', 'claude': 'none'}[cell['harness']]
+    if summary.get('api_key_source') not in (None, billing):
+        error = 'billing_mismatch'  # stops the matrix: the cell was not billed as planned
     return dict(summary, graded=graded, status='error' if error else graded, error=error, agent_seconds=seconds,
                 submissions=submitted)
 
@@ -86,15 +93,21 @@ def main(argv=None):
     p.add_argument('--execute', action='store_true', help='actually start browsers and invoke Claude Code')
     p.add_argument('--out', type=Path, help='new private run directory (default: runs/local-<timestamp>)')
     p.add_argument('--task', action='append', choices=[t['id'] for t in TASKS], help='only these tasks (repeatable)')
-    p.add_argument('--arm', action='append', choices=ARMS, help='only these browser arms (repeatable)')
+    p.add_argument('--arm', action='append', choices=ALL_ARMS,
+                   help=f'only these browser arms (repeatable; default {", ".join(ARMS)})')
+    p.add_argument('--harness', choices=('claude', 'claude-api'), default='claude',
+                   help='claude: subscription (default); claude-api: ANTHROPIC_API_KEY, needs --allow-api-billing')
+    p.add_argument('--allow-api-billing', action='store_true')
     args = p.parse_args(argv)
     tasks = {t['id']: t for t in TASKS}
-    cells = [c for c in matrix() if all(not chosen or c[key] in chosen for key, chosen in
-                                        (('task', args.task), ('arm', args.arm)))]
+    arms = tuple(a for a in ALL_ARMS if a in args.arm) if args.arm else ARMS
+    cells = [c for c in matrix(arms=arms, harness=args.harness) if not args.task or c['task'] in args.task]
     if not args.execute:
         print(json.dumps(cells, indent=2)); return 0
     if not shutil.which('node'):
         p.error('node is not on PATH')
+    if args.harness == 'claude-api' and not (args.allow_api_billing and os.environ.get('ANTHROPIC_API_KEY')):
+        p.error('claude-api cells need --allow-api-billing and ANTHROPIC_API_KEY')
     if any(c['arm'] == 'kitsune' for c in cells):
         checkout = os.getenv('BENCH_KITSUNE_CHECKOUT')
         if not checkout:
