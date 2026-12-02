@@ -16,6 +16,6 @@ Source layout:
 | `local.py` | Plans or executes the local fixture track (macOS, Linux, Windows) |
 | `local-tasks/` | The 12 loopback fixtures, their server and a model-free Firefox check |
 | `four-way/framework/` | One attempt: site reset and login, browser arm, Claude Code invocation, transcript parsing, grading; shared by `local.py` |
-| `four-way/testset/webarena-pro.json` | Frozen 26-task manifest |
+| `four-way/testset/webarena-pro.json` | 13-task manifest (26 until 2026-12-02) |
 | `summary.py` | Summaries and shareable CSV from `results.jsonl` |
 | `tests/` | Offline tests |

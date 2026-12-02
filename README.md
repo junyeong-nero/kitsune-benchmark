@@ -7,8 +7,8 @@ Two agent-driven browser benchmarks. Both grade what the site or fixture server 
 | **Purpose** | Compare browser tools on realistic web apps | Find browser-tool bugs on any desktop OS |
 | **Tools (arms)** | Aside CLI REPL · EgoLite CLI · Playwright MCP · Kitsune MCP | Playwright MCP · Kitsune MCP |
 | **Agent** | Claude Code on `claude-opus-5-5`, run twice: `claude-api` (API key) first, then `claude` (subscription) | Claude Code on `claude-opus-5-5`, `claude` (subscription) only |
-| **Tasks** | 26 [WebArena-Pro](https://github.com/McGill-NLP/webarena-pro) tasks (19 test, 7 dev) | 12 original loopback fixtures |
-| **Total** | 26 × 4 × 2 = **208 attempts** | 12 × 2 = **24 attempts** |
+| **Tasks** | 13 [WebArena-Pro](https://github.com/McGill-NLP/webarena-pro) tasks (7 test, 6 dev) | 12 original loopback fixtures |
+| **Total** | 13 × 4 × 2 = **104 attempts** | 12 × 2 = **24 attempts** |
 | **Hosts** | macOS agent host + Linux Docker site host | macOS, Linux or Windows; nothing else |
 
 Attempts run serially and the starting arm rotates by task. Codex is in neither matrix.
@@ -21,8 +21,8 @@ Read the [running guide](docs/running.md) first: it covers setup, billing guards
 
 ```sh
 python3 benchmark.py                                                     # print the plan; no model, browser or site access
-python3 benchmark.py --execute --harness claude-api --allow-api-billing  # step 1: 104 API-key cells
-python3 benchmark.py --execute --harness claude                          # step 2: 104 subscription cells
+python3 benchmark.py --execute --harness claude-api --allow-api-billing  # step 1: 52 API-key cells
+python3 benchmark.py --execute --harness claude                          # step 2: 52 subscription cells
 ```
 
 Execution needs an agent host, a site host and a few environment variables: see [setup](docs/running.md#setup).
