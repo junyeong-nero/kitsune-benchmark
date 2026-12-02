@@ -1,4 +1,7 @@
-"""One Claude Code harness; official stdin CLIs or native stdio MCP servers."""
+"""One Claude Code harness; official stdin CLIs or native stdio MCP servers.
+
+Arms: the four-way tools (Aside, EgoLite, Playwright MCP, Kitsune) and two other Firefox MCP servers (family.py).
+"""
 from contextlib import contextmanager
 import json
 import os
@@ -11,7 +14,10 @@ import sys
 import time
 from uuid import uuid4
 
-ARMS = ('aside', 'egolite', 'playwright', 'kitsune')
+from framework import family
+
+ARMS = ('aside', 'egolite', 'playwright', 'kitsune') + family.ARMS
+MAC_ONLY = ('aside', 'egolite')  # signed macOS apps
 
 
 def binary(name):
@@ -30,10 +36,12 @@ def required(key):
 
 def config(arm, mode='isolated'):
     root = Path(__file__).resolve().parents[2]  # repository root
-    if arm in ('kitsune', 'playwright'):
-        name, local = ((arm, root.parent / 'kitsune/.venv/bin/kitsune') if arm == 'kitsune' else
-                       ('playwright-mcp', root / 'node_modules/.bin/playwright-mcp'))
-        cmd = binary(os.environ.get('BENCH_' + arm.upper()) or shutil.which(name) or str(local))
+    if arm == 'kitsune':
+        cmd = binary(os.environ.get('BENCH_KITSUNE') or shutil.which('kitsune') or str(root.parent / 'kitsune/.venv/bin/kitsune'))
+    if arm == 'playwright':
+        # node + the package script: node_modules/.bin holds a .cmd shim on Windows, which a stdio MCP client cannot run.
+        cmd, script = ((binary(os.environ['BENCH_PLAYWRIGHT']), []) if os.environ.get('BENCH_PLAYWRIGHT') else
+                       (binary('node'), [str(root / 'node_modules/@playwright/mcp/cli.js')]))
     if mode == 'existing-profile':
         if arm == 'aside':
             return [binary('aside'), 'repl', '--host', 'local', '--file', '-']
@@ -47,7 +55,7 @@ def config(arm, mode='isolated'):
                     raise ValueError('EgoLite app failed codesign --verify or Gatekeeper; existing-profile run not started.')
             return [binary('ego-browser'), 'nodejs']
         if arm == 'playwright':
-            return {'command': cmd, 'args': ['--extension']}
+            return {'command': cmd, 'args': [*script, '--extension']}
         return {'command': cmd, 'env': {'KITSUNE_USER_TABS': 'read-only', 'KITSUNE_NO_BRIDGE_RESTART': '1'}}
     if mode != 'isolated':
         raise ValueError(f'Unknown browser mode: {mode}')
@@ -56,7 +64,7 @@ def config(arm, mode='isolated'):
     if arm == 'egolite':
         return [binary('ego-browser'), '--ego-server-name=' + required('BENCH_EGO_SERVICE'), 'nodejs']
     if arm == 'playwright':
-        return {'command': cmd, 'args': ['--browser', 'firefox', '--isolated', '--headless', '--viewport-size', '1280x720']}
+        return {'command': cmd, 'args': [*script, '--browser', 'firefox', '--isolated', '--headless', '--viewport-size', '1280x720']}
     port = int(required('BENCH_KITSUNE_HTTP_PORT'))
     if not 1024 <= port <= 65535 or port == 47651:
         raise ValueError('Use a dedicated, non-default Kitsune bridge port.')
@@ -99,8 +107,7 @@ def pre_login(arm, settings, folder, login):
         merged = folder / 'storage-state.json'
         merged.write_text(json.dumps({'cookies': [c for _, c in _cookies(login)], 'origins': []}))
         return {**settings, 'args': [*settings.get('args', []), '--storage-state', str(merged)]}
-    if arm not in ARMS:  # opt-in Firefox-family servers (local-tasks/family.py)
-        import family
+    if arm in family.ARMS:
         family.login(arm, [c for _, c in _cookies(login)])
     if arm == 'kitsune':
         code = ('import json, sys, kitsune\nb = kitsune.connect()\nfor url, c in json.load(sys.stdin):\n'

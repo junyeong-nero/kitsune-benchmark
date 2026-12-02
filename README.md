@@ -1,50 +1,31 @@
 # Kitsune browser benchmark
 
-Two agent-driven browser benchmarks. Both grade what the site or fixture server actually received, not the agent's reply.
+One agent-driven browser benchmark on [WebArena-Pro](https://github.com/McGill-NLP/webarena-pro). It grades what the
+sites actually received, not the agent's reply.
 
-| | Four-way (WebArena-Pro) | Local fixtures |
-| --- | --- | --- |
-| **Purpose** | Compare browser tools on realistic web apps | Find browser-tool bugs on any desktop OS |
-| **Tools (arms)** | Aside CLI REPL · EgoLite CLI · Playwright MCP · Kitsune MCP | Playwright MCP · Kitsune MCP |
-| **Agent** | Claude Code on `claude-opus-5-5`, run twice: `claude-api` (API key) first, then `claude` (subscription) | Claude Code on `claude-opus-5-5`, `claude` (subscription) only |
-| **Tasks** | 13 [WebArena-Pro](https://github.com/McGill-NLP/webarena-pro) tasks (7 test, 6 dev) | 12 original loopback fixtures |
-| **Total** | 13 × 4 × 2 = **104 attempts** | 12 × 2 = **24 attempts** |
-| **Hosts** | macOS agent host + Linux Docker site host | macOS, Linux or Windows; nothing else |
+| | |
+| --- | --- |
+| **Tools (arms)** | Four-way: Aside CLI REPL · EgoLite CLI · Playwright MCP · Kitsune MCP. Other Firefox MCP servers: `mozilla/firefox-mcp` · `dh1011/firefox-mcp` |
+| **Agent** | Claude Code on `claude-opus-5-5`, run twice: `claude-api` (API key) first, then `claude` (subscription) |
+| **Tasks** | 13 WebArena-Pro tasks (7 test, 6 dev) |
+| **Total** | 13 × 6 × 2 = **156 attempts** on macOS; 13 × 4 × 2 = **104** on Windows or Linux (no Aside or EgoLite) |
+| **Hosts** | Agent host: macOS, Windows or Linux. Site host: Linux with Docker |
 
-Attempts run serially and the starting arm rotates by task. Codex is in neither matrix.
+Attempts run serially and the starting arm rotates by task. Codex is not in the matrix. The separate local fixture
+track (12 loopback pages) was retired on 2026-12-02: every capable tool passed all of it.
 
 ## How to run
 
 Read the [running guide](docs/running.md) first: it covers setup, billing guards, output handling and measurement rules.
 
-### Four-way (macOS)
-
 ```sh
 python3 benchmark.py                                                     # print the plan; no model, browser or site access
-python3 benchmark.py --execute --harness claude-api --allow-api-billing  # step 1: 52 API-key cells
-python3 benchmark.py --execute --harness claude                          # step 2: 52 subscription cells
+python3 benchmark.py --execute --harness claude-api --allow-api-billing  # step 1: API-key cells
+python3 benchmark.py --execute --harness claude                          # step 2: subscription cells
 ```
 
-Execution needs an agent host, a site host and a few environment variables: see [setup](docs/running.md#setup).
-
-### Local fixtures (macOS / Windows)
-
-Needs Node/npm, `uv`, a signed-in native `claude` CLI and a Kitsune checkout synced with `uv sync --locked`
-([details](docs/running.md#local-fixture-track-macos--windows)).
-
-```sh
-# macOS
-npm ci && PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install firefox
-export BENCH_KITSUNE_CHECKOUT=/path/to/kitsune
-python3 local.py --execute --task confirm    # 2-cell smoke; drop --task for all 24
-```
-
-```powershell
-# Windows (PowerShell)
-npm ci; $env:PLAYWRIGHT_SKIP_BROWSER_GC = "1"; npx playwright install firefox
-$env:BENCH_KITSUNE_CHECKOUT = "C:\path\to\kitsune"
-uv run --no-project python local.py --execute --task confirm
-```
+Execution needs an agent host, a site host and a few environment variables: see [setup](docs/running.md#setup), and
+[Windows](docs/running.md#windows-agent-host) for a Windows agent host. `--arm`, `--task` and `--harness` select a subset.
 
 Offline tests: `python3 -m unittest discover -s tests -v`.
 
@@ -88,7 +69,23 @@ review filed [Kitsune #666–#670](https://github.com/junyeong-nero/kitsune/issu
 tool errors from 13 to 6. Transcript review filed
 [Kitsune #678–#686](https://github.com/junyeong-nero/kitsune/issues/678).
 
-### Local fixtures
+### Firefox MCP servers
+
+[WebArena-Pro, 13 tasks](docs/results/2026-12-02-webarena-pro-firefox-family.md) (2026-12-02, `claude` subscription,
+Kitsune `71e7cd0`, run with four arms):
+
+| Tool | Passed | Mean calls | Input, 13 tasks |
+| --- | ---: | ---: | ---: |
+| `dh1011/firefox-mcp` | 12/13 | 6.8 | 1,112k |
+| Kitsune MCP | 12/13 | 7.4 | 1,158k |
+| Playwright MCP | 12/13 | 18.2 | 3,367k |
+| `mozilla/firefox-mcp` | 12/13 | 34.3 | 5,411k |
+
+All four failed the same task with the same answer, so only cost separates them; Kitsune and dh1011 are within
+run-to-run variation. Fixed cost of nine servers' tool definitions:
+[2026-12-01](docs/results/2026-12-01-firefox-mcp-tools-list-tokens.md).
+
+### Local fixtures (retired)
 
 [First full run](docs/results/2026-11-23-local-windows.md) (2026-11-23, Windows 11, Claude Code `claude` subscription,
 Kitsune `c957c5f`):

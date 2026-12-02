@@ -12,65 +12,75 @@ from framework import runner as run
 from framework.transcript import summarize
 
 
+T0, T1 = (t['id'] for t in bench.TASKS[:2])
+ENV = dict(BENCH_WAP_CORE='core', BENCH_KITSUNE_CHECKOUT='checkout', BENCH_FAMILY_ROOT='family', ANTHROPIC_API_KEY='k')
+
+
 class BenchmarkTests(unittest.TestCase):
-    def test_default_plan_and_published_dataset(self):
+    def setUp(self):  # the plan of a macOS agent host, on any platform
+        patcher = patch.object(bench, 'DEFAULT_ARMS', bench.ARMS)
+        patcher.start(); self.addCleanup(patcher.stop)
+
+    def test_default_plan(self):
         with redirect_stdout(io.StringIO()) as output, patch.object(bench, 'attempt', side_effect=AssertionError):
             self.assertEqual(bench.main([]), 0)
         plan = json.loads(output.getvalue())
-        self.assertEqual(len(plan), 104)
+        n = len(bench.TASKS) * 6
+        self.assertEqual(len(plan), 2 * n)
         self.assertEqual({c['model'] for c in plan}, {'claude-opus-5-5'})
-        self.assertEqual({c['harness'] for c in plan[:52]}, {'claude-api'})
-        self.assertEqual({c['harness'] for c in plan[52:]}, {'claude'})
-        self.assertEqual(sum(c['split']=='dev' for c in plan), 48)
-        self.assertEqual([c['arm'] for c in plan[:5]], ['aside','egolite','playwright','kitsune','egolite'])
-        key = lambda c: (c['model'], c['task'], c['arm'], c['split'])
+        self.assertEqual({c['harness'] for c in plan[:n]}, {'claude-api'})
+        self.assertEqual({c['harness'] for c in plan[n:]}, {'claude'})
+        self.assertEqual([c['arm'] for c in plan[:7]], ['aside','egolite','playwright','kitsune','mozilla','dh1011','egolite'])
+        key = lambda c: (c['task'], c['arm'])
+        self.assertEqual(set(map(key, plan[:n])), set(map(key, plan[n:])))
+        with patch.object(bench, 'DEFAULT_ARMS', tuple(a for a in bench.ARMS if a not in bench.MAC_ONLY)):
+            self.assertEqual({c['arm'] for c in bench.matrix()}, {'playwright', 'kitsune', 'mozilla', 'dh1011'})
+
+    def test_published_four_way_dataset(self):
         with (bench.ROOT.parent/'docs/results/2026-11-20-webarena-pro-four-way.csv').open() as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(len(rows), 208)
-        claude = [r for r in rows if r['harness'] == 'claude']
-        # The 2026-11-20 run used the earlier 26-task set; the current 13 tasks are a subset of it.
-        self.assertLess(set(map(key, plan[:52])), set(map(key, claude)))
-        self.assertEqual(set(map(key, plan[:52])), set(map(key, plan[52:])))
         self.assertEqual(sum(r['status']=='error' for r in rows), 4)
         self.assertEqual(sum(bool(r['input']) for r in rows), 204)
 
-    def test_single_task_execution_records_eight_cells(self):
+    def test_single_task_execution_records_twelve_cells(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)/'out'
-            argv = ['--task','wap-199','--execute','--allow-api-billing','--out',str(out)]
-            with patch.dict('os.environ', BENCH_WAP_CORE='core', BENCH_KITSUNE_CHECKOUT='checkout', ANTHROPIC_API_KEY='k'), \
+            argv = ['--task',T0,'--execute','--allow-api-billing','--out',str(out)]
+            with patch.dict('os.environ', ENV), patch.object(bench, 'kitsune_synced', return_value=True), \
                  patch.object(bench, 'binary', side_effect=str), patch.object(bench, 'settings', return_value=nullcontext({})), \
                  patch.object(bench, 'attempt', return_value={'status':'fail','score':0}), redirect_stdout(io.StringIO()):
                 self.assertEqual(bench.main(argv), 0)
                 with self.assertRaises(FileExistsError):
                     bench.main(argv)
             rows = [json.loads(line) for line in (out/'results.jsonl').read_text().splitlines()]
-            self.assertEqual(len(rows), 8)
+            self.assertEqual(len(rows), 12)
             self.assertEqual({r['browser_mode'] for r in rows if r['arm']=='kitsune'}, {'isolated'})
-            self.assertEqual([r['harness'] for r in rows], ['claude-api']*4 + ['claude']*4)
+            self.assertEqual([r['harness'] for r in rows], ['claude-api']*6 + ['claude']*6)
 
     def test_api_cells_need_explicit_billing_opt_in(self):
-        with patch.dict('os.environ', BENCH_WAP_CORE='core', BENCH_KITSUNE_CHECKOUT='checkout', ANTHROPIC_API_KEY='k'), \
+        with patch.dict('os.environ', ENV), \
              patch.object(bench, 'attempt', side_effect=AssertionError), redirect_stdout(io.StringIO()), \
              patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
-            bench.main(['--task','wap-199','--execute'])
+            bench.main(['--task',T0,'--execute'])
+
+    def test_windows_needs_a_native_claude(self):
+        with patch.object(bench, 'WINDOWS', True), patch.object(bench, 'binary', return_value='C:/npm/claude.cmd'), \
+             self.assertRaises(ValueError):
+            bench.claude_binary()
 
     def test_filters_select_a_subset_in_matrix_order(self):
-        argv = ['--task', 'wap-238', '--task', 'wap-138', '--harness', 'claude', '--arm', 'kitsune', '--arm', 'playwright']
+        argv = ['--task', T0, '--task', T1, '--harness', 'claude', '--arm', 'kitsune', '--arm', 'dh1011']
         with redirect_stdout(io.StringIO()) as output:
             self.assertEqual(bench.main(argv), 0)
         plan = json.loads(output.getvalue())
-        full = [c for c in bench.matrix() if c['harness'] == 'claude' and c['task'] in ('wap-238', 'wap-138')
-                and c['arm'] in ('kitsune', 'playwright')]
+        full = [c for c in bench.matrix() if c['harness'] == 'claude' and c['task'] in (T0, T1)
+                and c['arm'] in ('kitsune', 'dh1011')]
         self.assertEqual(plan, full)
         self.assertEqual(len(plan), 4)
         self.assertEqual({c['model'] for c in plan}, {'claude-opus-5-5'})
         with redirect_stdout(io.StringIO()), patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit):
             bench.main(['--harness', 'codex'])
-        # Naming an opt-in arm replaces the matrix's arms with the named ones.
-        with redirect_stdout(io.StringIO()) as output:
-            bench.main(['--harness', 'claude-api', '--arm', 'kitsune', '--arm', 'dh1011', '--task', 'wap-077', '--task', 'wap-138'])
-        self.assertEqual([c['arm'] for c in json.loads(output.getvalue())], ['kitsune', 'dh1011', 'dh1011', 'kitsune'])
 
     def test_prepare_login_agent_grade(self):
         result = self._attempt('ANTHROPIC_API_KEY')

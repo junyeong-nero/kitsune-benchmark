@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Running guide](../running.md) · [Archived reports](../archive/results/README.md)
 
-Reports from the current `four-way/` suite and the local fixture track (`local.py`), newest first. Each is a dated record of one execution: a later change
+Reports from the current `four-way/` suite and the local fixture track (`local.py`, retired on 2026-12-02), newest first. Each is a dated record of one execution: a later change
 to the configured models or billing does not change what an older report measured. Reports before 2026-12-02 use the
 earlier 26-task WebArena-Pro set. The 2026-11-19 and 2026-11-20
 reports predate the current Claude-only matrix (`claude-api`, then `claude`) and include Codex.

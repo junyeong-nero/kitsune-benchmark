@@ -2,11 +2,16 @@
 
 [Documentation index](README.md) · [Project README](../README.md)
 
-Two runners: the [four-way WebArena-Pro matrix](#setup) (`benchmark.py`, macOS agent host + Linux site host) and the
-[local fixture track](#local-fixture-track-macos--windows) (`local.py`, macOS, Linux or Windows).
+`benchmark.py` plans or executes one serial matrix: 13 WebArena-Pro tasks × 6 browser arms × 2 billing modes of
+Claude Code on `claude-opus-5-5`, **156 attempts**. Codex is not in the matrix.
 
-`benchmark.py` plans or executes one serial matrix: 13 WebArena-Pro tasks × 4 browser arms × 2 billing modes of
-Claude Code on `claude-opus-5-5`, **104 attempts**. Codex is not in the matrix.
+| Arms | Where |
+| --- | --- |
+| Aside, EgoLite | macOS agent host only (signed apps) |
+| Playwright MCP, Kitsune, `mozilla/firefox-mcp`, `dh1011/firefox-mcp` | macOS, Windows or Linux agent host |
+
+On Windows or Linux the default plan has the four portable arms: **104 attempts**. The local fixture track
+(`local.py`, 12 loopback pages) was retired on 2026-12-02; its reports stay in [results](results/README.md).
 
 The task set was cut from 26 to 13 on 2026-12-02. In nine runs of the 26, 13 tasks failed on every arm every time, so
 they measured nothing about the tools. The 13 kept are the 12 that always passed plus `wap-077`, the only one whose
@@ -14,17 +19,17 @@ result changed. Reports before that date use the 26.
 
 | Harness | Billing | Order |
 | --- | --- | --- |
-| `claude-api` | `ANTHROPIC_API_KEY` (pay as you go) | first 52 cells |
-| `claude` | claude.ai subscription | last 52 cells |
+| `claude-api` | `ANTHROPIC_API_KEY` (pay as you go) | first half of the cells |
+| `claude` | claude.ai subscription | second half |
 
 Both harnesses run the same Claude Code command, prompt, tools and timeout; only the credential differs.
-Within each harness the starting arm rotates by task (Aside → EgoLite → Playwright MCP → Kitsune).
+Within each harness the starting arm rotates by task (Aside → EgoLite → Playwright MCP → Kitsune → mozilla → dh1011).
 
 ## Setup
 
-### 1. Agent host (tested on macOS)
+### 1. Agent host (macOS; for Windows see [Windows agent host](#windows-agent-host))
 
-- Python 3.10+ and Node/npm
+- Python 3.10+, Node/npm and `uv`
 - A `claude` CLI signed in to a subscription with access to `claude-opus-5-5`
 - `ANTHROPIC_API_KEY` exported for the `claude-api` cells
 - The signed Aside and EgoLite apps, installed and open, with `aside` and `ego-browser` on `PATH`
@@ -36,12 +41,23 @@ git clone https://github.com/junyeong-nero/kitsune.git ../kitsune-bench-runtime
 git -C ../kitsune-bench-runtime checkout 4e6d6fb
 uv sync --locked --directory ../kitsune-bench-runtime
 export BENCH_KITSUNE_CHECKOUT="$(cd ../kitsune-bench-runtime && pwd)"
-export BENCH_PLAYWRIGHT="$PWD/node_modules/.bin/playwright-mcp"
+
+# The mozilla and dh1011 arms: built checkouts under one folder (commits of the 2026-12-02 run).
+export BENCH_FAMILY_ROOT="$HOME/bench-family" && mkdir -p "$BENCH_FAMILY_ROOT" && cd "$BENCH_FAMILY_ROOT"
+git clone https://github.com/mozilla/firefox-mcp mozilla_firefox-mcp && (cd mozilla_firefox-mcp && git checkout a8e26ab && npm ci && npm run build)
+git clone https://github.com/dh1011/firefox-mcp dh1011_firefox-mcp && (cd dh1011_firefox-mcp && git checkout 64212a5 && npm ci && npm run build)
 ```
+
+- Before any Kitsune cell runs, `benchmark.py` checks `uv sync --locked --check` on the checkout and stops on a stale
+  `.venv`.
+- `mozilla` and `dh1011` run in Playwright's Firefox on a throwaway profile, which the runner starts and signs in over
+  WebDriver BiDi. `mozilla` attaches to it with `--connect-existing`; the `dh1011` extension is installed temporarily
+  and paired by the runner.
 
 > [!WARNING]
 > - The Aside and EgoLite arms **use the active app profiles**. Use a dedicated OS account.
-> - Playwright and Kitsune launch isolated headless Firefox.
+> - The other four arms use isolated headless Firefox. Kitsune gets a private bridge, home, token and ports per
+>   attempt; the user's own Kitsune bridge and profiles are not touched.
 > - Do not start a second benchmark on the same sites or profiles.
 
 ### 2. Site host
@@ -97,17 +113,14 @@ The runner does not start, pay for or stop a Codespace.
 Run the two billing modes as separate steps, and check the cost of step 1 before starting step 2.
 
 ```sh
-python3 benchmark.py                                                      # print the 104-cell plan; no model/browser/site access
-python3 benchmark.py --execute --allow-api-billing --task wap-199 --out runs/smoke  # optional 8-cell smoke (4 API + 4 subscription)
-python3 benchmark.py --execute --harness claude-api --allow-api-billing   # step 1: 52 API-key cells
-python3 benchmark.py --execute --harness claude                           # step 2: 52 subscription cells
+python3 benchmark.py                                                      # print the plan; no model/browser/site access
+python3 benchmark.py --execute --allow-api-billing --task wap-199 --out runs/smoke  # optional one-task smoke, both billing modes
+python3 benchmark.py --execute --harness claude-api --allow-api-billing   # step 1: API-key cells
+python3 benchmark.py --execute --harness claude                           # step 2: subscription cells
 ```
 
 `--task`, `--harness` and `--arm` repeat and combine; a subset keeps the full matrix's order.
-`--arm dh1011` and `--arm mozilla` are opt-in Firefox-family servers (issue #158): naming one replaces the four
-default arms with the arms you name. They need the checkouts described under the
-[local track's extras](#output-and-stopping).
-`npm run benchmark -- <args>` is equivalent.
+`npm run benchmark -- <args>` is equivalent on macOS and Linux.
 
 **Billing guards**
 
@@ -122,6 +135,8 @@ default arms with the arms you name. They need the checkouts described under the
 
 - Each execution creates a **new** directory (default `runs/<timestamp>`) with `plan.json`, one private transcript per cell
   and a flushed `results.jsonl`.
+- Each Kitsune attempt keeps `<attempt>-runtime/` next to its transcript: `bridge.log`, `firefox.log` and
+  `audit.json` (the bridge's command audit, without typed values or secrets). Start there when a Kitsune cell fails.
 - A graded failure or a 600-second agent timeout does not stop the matrix.
 - Infrastructure errors, other agent errors and `billing_mismatch` **stop** it for inspection. Never read a partial run as failures.
 - There is no automatic quota retry or resume; rerun the remaining cells with filters into a new `--out`.
@@ -143,78 +158,46 @@ default arms with the arms you name. They need the checkouts described under the
 
 The [task manifest](../four-way/testset/webarena-pro.json) gives the selection criteria.
 
-## Local fixture track (macOS / Windows)
+## Windows agent host
 
-`local.py` plans or executes a smaller matrix for finding browser-tool bugs on any desktop OS, without the site host,
-Aside or EgoLite: **12 original loopback fixtures × Playwright MCP and Kitsune MCP = 24 attempts**, under Claude Code
-on `claude-opus-5-5` with the `claude` subscription only (no `claude-api`, no Codex), 300-second timeout, starting arm
-alternating by task.
-
-The fixtures cover dates, autocomplete, pagination, `confirm()`, delayed content, shadow DOM, iframes and a wizard
-([tasks](../local-tasks/tasks.json), [pages](../local-tasks/pages.py)). Each attempt gets a new fixture server, and it
-passes only if that server received the expected form submission **exactly once**. These tasks are near the ceiling
-for frontier agents: read failures as bug leads to inspect, not as tool scores. Linux works the same way as macOS.
-
-### Requirements
-
-- Python 3.10+, Node/npm and `uv`
-- A **native** `claude` CLI signed in to a subscription. Check it with `claude auth status` (`"loggedIn": true`).
-- A Kitsune checkout synced with `uv sync --locked`. This is the Kitsune under test; it does not need to be the
-  four-way pin. Before any Kitsune cell runs, `local.py` checks `uv sync --locked --check` and stops on a stale
-  `.venv` (one without the Windows-only `psutil` broke `browser_run_python` in the first Windows smoke).
-
-### macOS
-
-```sh
-npm ci
-PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install firefox
-uv sync --locked --directory /path/to/kitsune
-export BENCH_KITSUNE_CHECKOUT=/path/to/kitsune
-python3 local.py                                  # print the 24-cell plan only
-python3 local.py --execute --task confirm         # 2-cell smoke
-python3 local.py --execute                        # all 24, output under runs/local-<timestamp>/
-```
-
-### Windows (PowerShell)
+The agent, the browsers and the MCP servers run on Windows; the sites stay on a Linux Docker host (a Codespace works).
+The default plan has Playwright MCP, Kitsune, `mozilla` and `dh1011`. **Only the Playwright and Kitsune arms have been
+run on Windows** (in the retired local track); the `mozilla` and `dh1011` setup code is written to be portable but is
+untested there. Start with `--arm playwright --arm kitsune`.
 
 Install Claude Code with the native installer (`irm https://claude.ai/install.ps1 | iex`, which puts
 `%USERPROFILE%\.local\bin\claude.exe` on `PATH`), then run `claude` once and `/login`. A Claude Desktop sign-in does
-not sign in the CLI.
+not sign in the CLI. Install `gh` and sign in for the Codespace connection.
 
 ```powershell
 npm ci
 $env:PLAYWRIGHT_SKIP_BROWSER_GC = "1"; npx playwright install firefox
 uv sync --locked --directory C:\path\to\kitsune
 $env:BENCH_KITSUNE_CHECKOUT = "C:\path\to\kitsune"
-uv run --no-project python local.py --execute --task confirm   # or `python` from a real install
-uv run --no-project python local.py --execute
+
+# Sites in a Codespace (set up as in steps 2-3 above):
+$env:CS = "your-codespace-name"
+Get-Content four-way\framework\wap_core.py | gh codespace ssh -c $env:CS -- 'cat > /tmp/wap_core.py'
+$env:BENCH_WAP_SSH = "gh codespace ssh -c $env:CS --"
+$env:BENCH_WAP_SCRIPT = "/tmp/wap_core.py"
+$env:BENCH_WAP_CORE = "/absolute/remote/path/to/webarena-pro-core"
+# In another terminal, leave running:
+gh codespace ssh -c $env:CS -- -N -L 3001:localhost:3001 -L 4601:localhost:4601 -L 4701:localhost:4701 -L 5201:localhost:5201 -L 7001:localhost:7001 -L 7101:localhost:7101 -L 9101:localhost:9101 -L 3201:localhost:3201
+
+uv run --no-project python benchmark.py --execute --harness claude --arm playwright --arm kitsune --task wap-199  # smoke
+uv run --no-project python benchmark.py --execute --harness claude --arm playwright --arm kitsune
 ```
 
 - If `claude` resolves to an npm `claude.cmd` shim, set `BENCH_CLAUDE` to a `claude.exe`. `cmd.exe` cannot pass
   the multi-line prompt.
+- A Codespace's `/tmp` is emptied when it restarts: copy `wap_core.py` again, restart the sites and reapply the
+  egress rules.
 - `npm run setup:firefox` and `npm run benchmark` use POSIX shell syntax; use the commands above instead.
-
-### Output and stopping
-
-- Both arms run isolated headless Firefox. Kitsune gets a private bridge, home, token and ports per attempt; the
-  user's own Kitsune bridge and profiles are not touched.
-- Each Kitsune attempt keeps `<attempt>-runtime/` next to its transcript: `bridge.log`, `firefox.log` and
-  `audit.json` (the bridge's command audit, without typed values or secrets). Start there when a cell fails.
-- `--task` and `--arm` repeat and combine. Stopping rules match the four-way runner; `api_key_source` must be `none`,
-  otherwise the cell is recorded as `billing_mismatch` and the run stops.
-- **Opt-in extras (macOS, issue #158):**
-  - `--harness claude-api --allow-api-billing` bills `ANTHROPIC_API_KEY` instead of the subscription;
-    `api_key_source` must then be `ANTHROPIC_API_KEY`.
-  - `--arm mozilla|dh1011|paxxio|foxmcp|sh6drack|spaxe|zenlink` adds other Firefox-family MCP servers
-    ([`local-tasks/family.py`](../local-tasks/family.py)). They need prebuilt checkouts under `BENCH_FAMILY_ROOT`
-    (default `/tmp/mcp158`), and Zen for the last three. See the
-    [2026-12-02 report](results/2026-12-02-firefox-family-local-claude-api.md#setup).
-- **Do not publish the raw output directory.**
+- For the `mozilla` and `dh1011` arms, build the two checkouts as in step 1 and set `BENCH_FAMILY_ROOT`.
 
 ## Analysis and tests
 
 ```sh
 python3 summary.py runs/<timestamp>/results.jsonl --csv metrics.csv  # summary + shareable metrics, no transcripts
 python3 -m unittest discover -s tests -v                             # offline; no agent, browser or credentials
-BENCH_TEST_FIREFOX=1 python3 -m unittest discover -s tests -p test_local.py  # also solve every fixture in Firefox, no model
 ```
