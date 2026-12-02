@@ -1,4 +1,8 @@
-"""Plan (default) or execute the serial Claude Opus, four-browser WebArena-Pro matrix: API key first, then subscription."""
+"""Plan (default) or execute the serial Claude Opus WebArena-Pro matrix: API key first, then subscription.
+
+Arms: Aside, EgoLite, Playwright MCP, Kitsune, mozilla/firefox-mcp and dh1011/firefox-mcp. The agent host can be
+macOS, Linux or Windows; Aside and EgoLite are macOS apps and are left out of the default plan elsewhere.
+"""
 import argparse
 from contextlib import contextmanager
 import json
@@ -12,18 +16,20 @@ import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent / 'four-way'
-sys.path[:0] = [str(ROOT), str(ROOT.parent / 'local-tasks')]
-import family
-from framework.arms import ARMS, binary, config
+sys.path.insert(0, str(ROOT))
+from framework import family
+from framework.arms import ARMS, MAC_ONLY, binary, config
 from framework.procs import WINDOWS, kill_tree
 from framework.runner import attempt
 
 # Same Claude Code harness and model; only billing differs. API-key cells run first. Codex is not in the matrix.
 MODELS = {'claude-api': 'claude-opus-5-5', 'claude': 'claude-opus-5-5'}
-TASKS = json.loads((ROOT / 'testset/webarena-pro.json').read_text())
+TASKS = json.loads((ROOT / 'testset/webarena-pro.json').read_text(encoding='utf-8'))
+DEFAULT_ARMS = ARMS if sys.platform == 'darwin' else tuple(a for a in ARMS if a not in MAC_ONLY)
 
 
-def matrix(tasks=TASKS, arms=ARMS):
+def matrix(tasks=TASKS, arms=None):
+    arms = arms or DEFAULT_ARMS
     for harness, model in MODELS.items():
         for i, task in enumerate(tasks):
             start = i % len(arms)
@@ -36,8 +42,8 @@ def matrix(tasks=TASKS, arms=ARMS):
 def settings(cell, logs=None):
     """Browser settings for one cell. With logs, keep the private Kitsune bridge and browser logs there."""
     arm = cell['arm']
-    if arm in family.WAP_ARMS:
-        with family.settings(arm, logs, signed_in=True) as server:
+    if arm in family.ARMS:
+        with family.settings(arm) as server:
             yield server
         return
     if arm != 'kitsune':
@@ -87,44 +93,56 @@ def audit(runtime, logs):
         print(f'warning: Kitsune audit not saved: {type(exc).__name__}', file=sys.stderr)
 
 
+def claude_binary():
+    path = binary(os.environ.get('BENCH_CLAUDE') or 'claude')
+    if WINDOWS and Path(path).suffix.lower() in ('.cmd', '.bat'):
+        # cmd.exe cuts an argument at its first newline, and the prompt has several.
+        raise ValueError(f'claude resolves to the {path} shim; set BENCH_CLAUDE to the native claude.exe')
+    return path
+
+
+def kitsune_synced(checkout):
+    """Whether the checkout's .venv matches its uv.lock. A stale venv (e.g. without Windows-only psutil) looks like a bug."""
+    return subprocess.run(['uv', 'sync', '--locked', '--check', '--directory', checkout], capture_output=True).returncode == 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--execute', action='store_true', help='actually reset sites and invoke Claude Code')
     p.add_argument('--allow-api-billing', action='store_true', help='required to execute claude-api cells (ANTHROPIC_API_KEY)')
     p.add_argument('--out', type=Path, help='new private run directory (default: runs/<timestamp>)')
     p.add_argument('--task', action='append', choices=[t['id'] for t in TASKS],
-                   help='only these tasks (repeatable; one task alone is the 8-cell smoke)')
+                   help='only these tasks (repeatable; one task alone is a smoke run)')
     p.add_argument('--harness', action='append', choices=list(MODELS), help='only these agents (repeatable)')
-    p.add_argument('--arm', action='append', choices=ARMS + family.WAP_ARMS,
-                   help=f'only these browser arms (repeatable; default {", ".join(ARMS)}; '
-                        f'{", ".join(family.WAP_ARMS)} are opt-in Firefox-family servers, #158)')
+    p.add_argument('--arm', action='append', choices=DEFAULT_ARMS, help='only these browser arms (repeatable)')
     args = p.parse_args(argv)
     tasks = {t['id']: t for t in TASKS}
     # Filters keep the full matrix's order, so a subset runs its cells in the published arm rotation.
-    # Naming an opt-in arm replaces the matrix's arms with the named ones, rotated the same way.
-    extra = set(args.arm or ()) & set(family.WAP_ARMS)
-    arms = tuple(a for a in ARMS + family.WAP_ARMS if a in args.arm) if extra else ARMS
-    cells = [c for c in matrix(arms=arms) if all(not chosen or c[key] in chosen for key, chosen in
-                                                 (('task', args.task), ('harness', args.harness), ('arm', args.arm)))]
+    cells = [c for c in matrix() if all(not chosen or c[key] in chosen for key, chosen in
+                                        (('task', args.task), ('harness', args.harness), ('arm', args.arm)))]
     if not args.execute:
         print(json.dumps(cells, indent=2)); return 0
     api = any(c['harness'] == 'claude-api' for c in cells)
     if api and not args.allow_api_billing:
         p.error('claude-api cells bill ANTHROPIC_API_KEY; pass --allow-api-billing or --harness claude')
-    for key in ['BENCH_WAP_CORE', 'BENCH_KITSUNE_CHECKOUT'] + (['BENCH_WAP_SCRIPT'] if os.getenv('BENCH_WAP_SSH') else []) \
-            + (['ANTHROPIC_API_KEY'] if api else []):
+    used = {c['arm'] for c in cells}
+    for key in ['BENCH_WAP_CORE'] + (['BENCH_WAP_SCRIPT'] if os.getenv('BENCH_WAP_SSH') else []) \
+            + (['BENCH_KITSUNE_CHECKOUT'] if 'kitsune' in used else []) \
+            + (['BENCH_FAMILY_ROOT'] if used & set(family.ARMS) else []) + (['ANTHROPIC_API_KEY'] if api else []):
         if not os.getenv(key):
             p.error(f'set {key} first (see README)')
-    executables = {h: binary('claude') for h in MODELS}
+    if 'kitsune' in used and not kitsune_synced(os.environ['BENCH_KITSUNE_CHECKOUT']):
+        p.error('BENCH_KITSUNE_CHECKOUT: .venv does not match uv.lock; run `uv sync --locked` there first')
+    executables = {h: claude_binary() for h in MODELS}
     folder = args.out or Path('runs') / time.strftime('%Y%m%d-%H%M%S')
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     (folder / 'plan.json').write_text(json.dumps(cells, indent=2))
-    with (folder / 'results.jsonl').open('x') as out:
+    with (folder / 'results.jsonl').open('x', encoding='utf-8') as out:
         for i, cell in enumerate(cells, 1):
             log = folder / f'{i:03}-{cell["harness"]}-{cell["task"]}-{cell["arm"]}.jsonl'
             print(f'[{i}/{len(cells)}] {log.stem}', flush=True)
             try:
-                with settings(cell) as browser:
+                with settings(cell, folder / (log.stem + '-runtime')) as browser:
                     row = attempt(cell, tasks[cell['task']], browser, executables[cell['harness']], log)
             except Exception as exc:
                 # Do not leak commands, storage state or credentials. Never count infra errors as task failures.

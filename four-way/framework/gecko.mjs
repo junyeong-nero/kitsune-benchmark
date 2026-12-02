@@ -1,5 +1,5 @@
-// Start a Firefox-family browser (Firefox, Zen) on a throwaway profile and drive it over WebDriver BiDi only for
-// setup a user would do by hand: installing an extension and clicking in its popup. Used by family.py.
+// Start Firefox on a throwaway profile and drive it over WebDriver BiDi only for setup a user would do by hand:
+// installing an extension, clicking in its popup and signing in (cookies). Used by family.py.
 //
 //   node gecko.mjs '<json spec>'   spec: {binary, profile, headless, extensions: [dir], prefs: {}, uuids: {id: uuid}}
 //
