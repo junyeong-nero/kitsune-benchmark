@@ -99,6 +99,9 @@ def pre_login(arm, settings, folder, login):
         merged = folder / 'storage-state.json'
         merged.write_text(json.dumps({'cookies': [c for _, c in _cookies(login)], 'origins': []}))
         return {**settings, 'args': [*settings.get('args', []), '--storage-state', str(merged)]}
+    if arm not in ARMS:  # opt-in Firefox-family servers (local-tasks/family.py)
+        import family
+        family.login(arm, [c for _, c in _cookies(login)])
     if arm == 'kitsune':
         code = ('import json, sys, kitsune\nb = kitsune.connect()\nfor url, c in json.load(sys.stdin):\n'
                 '    r = b.cookies.set(url, c["name"], c["value"], path=c["path"])\n'

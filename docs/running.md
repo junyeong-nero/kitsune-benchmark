@@ -5,13 +5,17 @@
 Two runners: the [four-way WebArena-Pro matrix](#setup) (`benchmark.py`, macOS agent host + Linux site host) and the
 [local fixture track](#local-fixture-track-macos--windows) (`local.py`, macOS, Linux or Windows).
 
-`benchmark.py` plans or executes one serial matrix: 26 WebArena-Pro tasks × 4 browser arms × 2 billing modes of
-Claude Code on `claude-opus-5-5`, **208 attempts**. Codex is not in the matrix.
+`benchmark.py` plans or executes one serial matrix: 13 WebArena-Pro tasks × 4 browser arms × 2 billing modes of
+Claude Code on `claude-opus-5-5`, **104 attempts**. Codex is not in the matrix.
+
+The task set was cut from 26 to 13 on 2026-12-02. In nine runs of the 26, 13 tasks failed on every arm every time, so
+they measured nothing about the tools. The 13 kept are the 12 that always passed plus `wap-077`, the only one whose
+result changed. Reports before that date use the 26.
 
 | Harness | Billing | Order |
 | --- | --- | --- |
-| `claude-api` | `ANTHROPIC_API_KEY` (pay as you go) | first 104 cells |
-| `claude` | claude.ai subscription | last 104 cells |
+| `claude-api` | `ANTHROPIC_API_KEY` (pay as you go) | first 52 cells |
+| `claude` | claude.ai subscription | last 52 cells |
 
 Both harnesses run the same Claude Code command, prompt, tools and timeout; only the credential differs.
 Within each harness the starting arm rotates by task (Aside → EgoLite → Playwright MCP → Kitsune).
@@ -93,13 +97,16 @@ The runner does not start, pay for or stop a Codespace.
 Run the two billing modes as separate steps, and check the cost of step 1 before starting step 2.
 
 ```sh
-python3 benchmark.py                                                      # print the 208-cell plan; no model/browser/site access
+python3 benchmark.py                                                      # print the 104-cell plan; no model/browser/site access
 python3 benchmark.py --execute --allow-api-billing --task wap-199 --out runs/smoke  # optional 8-cell smoke (4 API + 4 subscription)
-python3 benchmark.py --execute --harness claude-api --allow-api-billing   # step 1: 104 API-key cells
-python3 benchmark.py --execute --harness claude                           # step 2: 104 subscription cells
+python3 benchmark.py --execute --harness claude-api --allow-api-billing   # step 1: 52 API-key cells
+python3 benchmark.py --execute --harness claude                           # step 2: 52 subscription cells
 ```
 
 `--task`, `--harness` and `--arm` repeat and combine; a subset keeps the full matrix's order.
+`--arm dh1011` and `--arm mozilla` are opt-in Firefox-family servers (issue #158): naming one replaces the four
+default arms with the arms you name. They need the checkouts described under the
+[local track's extras](#output-and-stopping).
 `npm run benchmark -- <args>` is equivalent.
 
 **Billing guards**

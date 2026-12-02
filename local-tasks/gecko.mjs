@@ -5,6 +5,7 @@
 //
 // Prints {"ready": true, ...} once extensions are installed, then reads JSON lines on stdin:
 //   {"eval": "<js>", "url": "moz-extension://.../popup.html"}  runs code in that extension page (opened if needed)
+//   {"cookies": [<Playwright storage-state cookie>]}           signs the browser in (WebArena-Pro)
 //   {"end": true}                                              ends the BiDi session, so a server may start its own
 // and answers each with one JSON line. Closing stdin kills the browser.
 import { spawn } from 'node:child_process';
@@ -69,6 +70,17 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
   try {
     const req = JSON.parse(line);
     if (req.end) { await cmd('session.end', {}); out({ ok: true }); continue; }
+    if (req.cookies) {
+      for (const c of req.cookies) {
+        // Core logs in with Firefox, which records an unspecified SameSite as "None": send those as unspecified.
+        const sameSite = c.sameSite && (c.sameSite !== 'None' || c.secure) ? { sameSite: c.sameSite.toLowerCase() } : {};
+        await cmd('storage.setCookie', { cookie: {
+          name: c.name, value: { type: 'string', value: c.value }, domain: c.domain.replace(/^\./, ''), path: c.path,
+          httpOnly: !!c.httpOnly, secure: !!c.secure, ...sameSite, ...(c.expires > 0 ? { expiry: Math.floor(c.expires) } : {}),
+        } });
+      }
+      out({ ok: true }); continue;
+    }
     const r = await cmd('script.evaluate', {
       expression: `(async () => { ${req.eval} })()`, target: { context: await pageContext(req.url) },
       awaitPromise: true, resultOwnership: 'none',

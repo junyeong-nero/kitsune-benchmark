@@ -12,7 +12,8 @@ import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent / 'four-way'
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT.parent / 'local-tasks')]
+import family
 from framework.arms import ARMS, binary, config
 from framework.procs import WINDOWS, kill_tree
 from framework.runner import attempt
@@ -22,11 +23,11 @@ MODELS = {'claude-api': 'claude-opus-5-5', 'claude': 'claude-opus-5-5'}
 TASKS = json.loads((ROOT / 'testset/webarena-pro.json').read_text())
 
 
-def matrix(tasks=TASKS):
+def matrix(tasks=TASKS, arms=ARMS):
     for harness, model in MODELS.items():
         for i, task in enumerate(tasks):
-            start = i % len(ARMS)
-            for arm in ARMS[start:] + ARMS[:start]:
+            start = i % len(arms)
+            for arm in arms[start:] + arms[:start]:
                 yield dict(harness=harness, model=model, task=task['id'], split=task['split'], arm=arm,
                            browser_mode='existing-profile' if arm in ('aside', 'egolite') else 'isolated', timeout=600)
 
@@ -35,6 +36,10 @@ def matrix(tasks=TASKS):
 def settings(cell, logs=None):
     """Browser settings for one cell. With logs, keep the private Kitsune bridge and browser logs there."""
     arm = cell['arm']
+    if arm in family.WAP_ARMS:
+        with family.settings(arm, logs, signed_in=True) as server:
+            yield server
+        return
     if arm != 'kitsune':
         yield config(arm, cell['browser_mode'])
         return
@@ -90,12 +95,17 @@ def main(argv=None):
     p.add_argument('--task', action='append', choices=[t['id'] for t in TASKS],
                    help='only these tasks (repeatable; one task alone is the 8-cell smoke)')
     p.add_argument('--harness', action='append', choices=list(MODELS), help='only these agents (repeatable)')
-    p.add_argument('--arm', action='append', choices=ARMS, help='only these browser arms (repeatable)')
+    p.add_argument('--arm', action='append', choices=ARMS + family.WAP_ARMS,
+                   help=f'only these browser arms (repeatable; default {", ".join(ARMS)}; '
+                        f'{", ".join(family.WAP_ARMS)} are opt-in Firefox-family servers, #158)')
     args = p.parse_args(argv)
     tasks = {t['id']: t for t in TASKS}
     # Filters keep the full matrix's order, so a subset runs its cells in the published arm rotation.
-    cells = [c for c in matrix() if all(not chosen or c[key] in chosen for key, chosen in
-                                        (('task', args.task), ('harness', args.harness), ('arm', args.arm)))]
+    # Naming an opt-in arm replaces the matrix's arms with the named ones, rotated the same way.
+    extra = set(args.arm or ()) & set(family.WAP_ARMS)
+    arms = tuple(a for a in ARMS + family.WAP_ARMS if a in args.arm) if extra else ARMS
+    cells = [c for c in matrix(arms=arms) if all(not chosen or c[key] in chosen for key, chosen in
+                                                 (('task', args.task), ('harness', args.harness), ('arm', args.arm)))]
     if not args.execute:
         print(json.dumps(cells, indent=2)); return 0
     api = any(c['harness'] == 'claude-api' for c in cells)

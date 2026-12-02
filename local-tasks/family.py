@@ -22,6 +22,13 @@ ROOT = Path(__file__).resolve().parent
 FAMILY = Path(os.environ.get('BENCH_FAMILY_ROOT', '/tmp/mcp158'))
 ZEN = '/Applications/Zen.app/Contents/MacOS/zen'
 ARMS = ('mozilla', 'dh1011', 'paxxio', 'foxmcp', 'sh6drack', 'spaxe', 'zenlink')
+WAP_ARMS = ('mozilla', 'dh1011')  # arms that can be signed in before an attempt (login())
+_SIGN_IN = {}  # arm -> callable(cookies), while that arm's browser is up
+
+
+def login(arm, cookies):
+    """Sign the arm's running browser in with Playwright storage-state cookies (WebArena-Pro)."""
+    _SIGN_IN[arm](cookies)
 
 
 def firefox():
@@ -99,9 +106,9 @@ class Mcp:
 class Gecko:
     """gecko.mjs: a browser on a throwaway profile, with extensions installed over BiDi."""
 
-    def __init__(self, binary, profile, extensions=(), uuids=None, headless=True, args=(), env=None):
+    def __init__(self, binary, profile, extensions=(), uuids=None, headless=True, args=(), env=None, prefs=None):
         spec = dict(binary=binary, profile=str(profile), headless=headless, extensions=[str(e) for e in extensions],
-                    uuids=uuids or {}, args=list(args))
+                    uuids=uuids or {}, args=list(args), prefs=prefs or {})
         self.proc = subprocess.Popen(['node', str(ROOT / 'gecko.mjs'), json.dumps(spec)], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                                      env={**os.environ, **(env or {})})
@@ -130,7 +137,24 @@ def kill_profile(profile):
 
 
 @contextmanager
-def mozilla(tmp, logs):
+def mozilla(tmp, logs, signed_in=False):
+    if signed_in:
+        # The server's own launch starts a fresh profile, so there is nothing to sign in beforehand. Start Firefox
+        # here, set the cookies, and let the server attach with its documented --connect-existing mode.
+        port = free_port()
+        gecko = Gecko(firefox(), tmp / 'profile', args=['--marionette', '--width=1280', '--height=720'],
+                      prefs={'marionette.port': port})
+
+        def sign_in(cookies):
+            gecko.ask(cookies=cookies)
+            gecko.ask(end=True)  # Firefox takes one BiDi session at a time; the server needs it next
+        _SIGN_IN['mozilla'] = sign_in
+        try:
+            yield {'command': shutil.which('node'), 'args': [
+                str(FAMILY / 'mozilla_firefox-mcp/dist/index.js'), '--connect-existing', '--marionette-port', str(port)]}
+        finally:
+            gecko.close()
+        return
     yield {'command': shutil.which('node'), 'args': [
         str(FAMILY / 'mozilla_firefox-mcp/dist/index.js'), '--headless', '--viewport', '1280x720',
         '--firefox-path', firefox(), '--profile-path', str(tmp / 'profile')]}
@@ -141,7 +165,7 @@ DH_ID, DH_UUID = 'mcp-for-firefox@firefox-mcp.local', '0f1e2d3c-4b5a-4678-9abc-d
 
 
 @contextmanager
-def dh1011(tmp, logs):
+def dh1011(tmp, logs, signed_in=False):
     home, port = tmp / 'home', free_port()
     home.mkdir()
     server = {'command': shutil.which('node'), 'args': [str(FAMILY / 'dh1011_firefox-mcp/dist/server/index.js'),
@@ -168,7 +192,10 @@ def dh1011(tmp, logs):
                 raise RuntimeError(f'dh1011 pairing failed: {text[:300]}')
         finally:
             app.close()  # the daemon outlives it, for the agent's own server process
-        gecko.ask(end=True)
+        if signed_in:
+            _SIGN_IN['dh1011'] = lambda cookies: gecko.ask(cookies=cookies)
+        else:
+            gecko.ask(end=True)
         yield server
     finally:
         try:
@@ -307,9 +334,10 @@ def zenlink(tmp, logs):
 
 
 @contextmanager
-def settings(arm, logs=None):
+def settings(arm, logs=None, signed_in=False):
+    """signed_in: the caller will call login(arm, cookies) before the agent starts (WAP_ARMS only)."""
     with tempfile.TemporaryDirectory(prefix=f'bench-{arm}-') as tmp:
         tmp = Path(tmp)
         (tmp / 'profile').mkdir(exist_ok=True)
-        with globals()[arm](tmp, logs) as server:
+        with (globals()[arm](tmp, logs, signed_in=True) if signed_in else globals()[arm](tmp, logs)) as server:
             yield server
