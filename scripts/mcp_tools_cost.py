@@ -4,17 +4,50 @@ Usage: python3 scripts/mcp_tools_cost.py OUT_DIR NAME -- COMMAND [ARGS...]
 
 Tokens come from the Anthropic count_tokens API (needs ANTHROPIC_API_KEY): the difference between a one-word request
 with and without the server's tool definitions (and, separately, its initialize instructions as system text).
+
+Every server runs with a throwaway KITSUNE_HOME, ports and token: a Kitsune MCP server starts (or replaces) a bridge
+as soon as it starts, and must never reach the operator's bridge on 47651/47652. Other servers ignore these variables.
 """
 import json
 import os
 from pathlib import Path
+import secrets
 import selectors
+import signal
+import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 
 MODEL = 'claude-opus-5-5'
+DEFAULT_KITSUNE_PORTS = {47651, 47652}
+
+
+def free_ports():
+    with socket.socket() as a, socket.socket() as b:
+        a.bind(('127.0.0.1', 0)); b.bind(('127.0.0.1', 0))
+        found = a.getsockname()[1], b.getsockname()[1]
+    return free_ports() if DEFAULT_KITSUNE_PORTS & set(found) else found
+
+
+def isolated_kitsune_env(home):
+    http, ws = free_ports()
+    return {'KITSUNE_HOME': str(home), 'KITSUNE_HTTP_PORT': str(http), 'KITSUNE_WS_PORT': str(ws),
+            'KITSUNE_TOKEN': secrets.token_urlsafe(32), 'KITSUNE_BRIDGE_IDLE_TIMEOUT': '60'}
+
+
+def stop_bridge(home):
+    """The bridge outlives the server (its own session); stop the one started in this throwaway home."""
+    try:
+        pid = int((Path(home) / 'bridge.pid').read_text().strip())
+    except (OSError, ValueError):
+        return
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
 
 
 def rpc(proc, sel, msg, timeout=90):
@@ -42,8 +75,9 @@ def rpc(proc, sel, msg, timeout=90):
     raise TimeoutError(msg['method'])
 
 
-def tools_list(command):
-    proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def tools_list(command, env):
+    proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            env={**os.environ, **env})
     sel = selectors.DefaultSelector()
     sel.register(proc.stdout, selectors.EVENT_READ)
     try:
@@ -77,7 +111,11 @@ def count_tokens(**extra):
 
 def main():
     out, name, command = Path(sys.argv[1]), sys.argv[2], sys.argv[sys.argv.index('--') + 1:]
-    init, tools = tools_list(command)
+    with tempfile.TemporaryDirectory(prefix='tools-cost-kitsune-') as home:
+        try:
+            init, tools = tools_list(command, isolated_kitsune_env(home))
+        finally:
+            stop_bridge(home)
     out.mkdir(parents=True, exist_ok=True)
     (out / f'{name}.tools.json').write_text(json.dumps({'initialize': init, 'tools': tools}, indent=2, ensure_ascii=False))
     base = count_tokens()
