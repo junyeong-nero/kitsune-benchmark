@@ -1,5 +1,6 @@
 import csv
 from contextlib import nullcontext, redirect_stdout
+import importlib.util
 import io
 import json
 from pathlib import Path
@@ -52,6 +53,27 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(len(rows), 208)
         self.assertEqual(sum(r['status']=='error' for r in rows), 4)
         self.assertEqual(sum(bool(r['input']) for r in rows), 204)
+
+    def test_grouped_figure_matches_published_svg(self):
+        spec = importlib.util.spec_from_file_location('figure', bench.ROOT/'scripts/figure.py')
+        figure = importlib.util.module_from_spec(spec); spec.loader.exec_module(figure)
+        name = '2026-12-03-webarena-pro-grouped'
+        fig = figure.FIGURES[name]
+        summaries = figure.load(fig)
+        mcp = summaries[0]
+        self.assertEqual([{k: (v['pass'], v['attempts']) for k, v in s.items()} for s in summaries],
+                         [{'kitsune': (12, 13), 'playwright': (13, 13), 'mozilla': (12, 13)}, {'aside': (12, 13), 'egolite': (12, 13)}])
+        # The headline ratio and the note on Kitsune's 2026-11-20 numbers follow from the CSVs.
+        ratio = max(v['mean_input_tokens'] for s in summaries for v in s.values()) / mcp['kitsune']['mean_input_tokens']
+        self.assertIn(f'Up to {ratio:.1f}×', fig['headline'])
+        with (figure.RESULTS/fig['groups'][0][0]).open() as f:
+            tasks = {r['task'] for r in csv.DictReader(f)}
+        with (figure.RESULTS/fig['groups'][1][0]).open() as f:
+            kitsune = figure.summarize(csv.DictReader(f), 'claude', tasks)['kitsune']
+        self.assertIn(f'{kitsune["pass"]}/13, with {kitsune["mean_input_tokens"] / 1000:.0f}k input and '
+                      f'{kitsune["mean_tool_calls"]:.1f} calls', ' '.join(fig['notes']))
+        svg = figure.render(summaries, fig)
+        self.assertEqual(svg, (bench.ROOT.parent/f'docs/assets/{name}.svg').read_text())
 
     def test_single_task_execution_records_twelve_cells(self):
         with tempfile.TemporaryDirectory() as tmp:
