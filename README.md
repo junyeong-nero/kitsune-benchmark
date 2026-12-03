@@ -7,12 +7,13 @@ sites actually received, not the agent's reply.
 | --- | --- |
 | **Tools (arms)** | Four-way: Aside CLI REPL · EgoLite CLI · Playwright MCP · Kitsune MCP. Other Firefox MCP servers: `mozilla/firefox-mcp` · `dh1011/firefox-mcp` |
 | **Agent** | Claude Code on `claude-opus-5-5`, run twice: `claude-api` (API key) first, then `claude` (subscription) |
-| **Tasks** | 13 WebArena-Pro tasks (7 test, 6 dev) |
-| **Total** | 13 × 6 × 2 = **156 attempts** on macOS; 13 × 4 × 2 = **104** on Windows or Linux (no Aside or EgoLite) |
+| **Tasks** | 33 WebArena-Pro tasks on acidwave, mydrive and erp-next (29 test, 4 dev), set on 2026-12-03 and not yet run by an agent |
+| **Total** | 33 × 6 × 2 = **396 attempts** on macOS; 33 × 4 × 2 = **264** on Windows or Linux (no Aside or EgoLite) |
 | **Hosts** | Agent host: macOS, Windows or Linux. Site host: Linux with Docker |
 
 Attempts run serially and the starting arm rotates by task. Codex is not in the matrix. The separate local fixture
-track (12 loopback pages) was retired on 2026-12-02: every capable tool passed all of it.
+track (12 loopback pages) was retired on 2026-12-02: every capable tool passed all of it. The results below use the
+earlier 26-task set, which stopped separating tools ([why](docs/running.md)).
 
 ## How to run
 

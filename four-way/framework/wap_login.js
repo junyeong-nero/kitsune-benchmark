@@ -50,6 +50,23 @@ const FLOWS = {
     await page.getByLabel('Password').fill(CRED.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
   }, async () => (await path()) !== '/login'],
+  acidwave: [BASE, () => page.getByText('CLICK_TO_LOGIN'), async () => {
+    if ((await page.locator('input[name="username"]').count()) === 0) await page.getByText('CLICK_TO_LOGIN').click();
+    await until(async () => (await page.locator('input[name="username"]').count()) > 0);
+    await page.locator('input[name="username"]').fill(CRED.username);
+    await page.locator('input[name="password"]').fill(CRED.password);
+    await page.locator('input[name="password"]').press('Enter');
+  }, () => page.evaluate(() => localStorage.getItem('acidwave_current_user') !== null)],
+  mydrive: [`${BASE}/login`, () => page.locator('input[type="email"], input[name="email"]'), async () => {
+    await page.locator('input[type="email"], input[name="email"]').first().fill(CRED.username);
+    await page.locator('input[type="password"], input[name="password"]').first().fill(CRED.password);
+    await page.getByRole('button', { name: /Log in|Sign in/ }).first().click();
+  }, async () => (await path()).startsWith('/drive')],
+  'erp-next': [`${BASE}/login?redirect-to=/app/home`, () => page.locator('input[name="usr"], #login_email'), async () => {
+    await page.locator('input[name="usr"], #login_email').first().fill(CRED.username);
+    await page.locator('input[name="pwd"], #login_password').first().fill(CRED.password);
+    await page.getByRole('button', { name: 'Login' }).first().click();
+  }, async () => (await path()).startsWith('/app')],
 };
 const [loginUrl, field, submit, loggedIn] = FLOWS[SITE];
 await page.goto(loginUrl);

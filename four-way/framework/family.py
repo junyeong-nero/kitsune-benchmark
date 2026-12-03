@@ -20,12 +20,12 @@ import urllib.request
 HERE = Path(__file__).resolve().parent
 FAMILY = Path(os.environ.get('BENCH_FAMILY_ROOT', ''))  # benchmark.py requires it before these arms run
 ARMS = ('mozilla', 'dh1011')
-_SIGN_IN = {}  # arm -> callable(cookies), while that arm's browser is up
+_SIGN_IN = {}  # arm -> callable(cookies, origins), while that arm's browser is up
 
 
-def login(arm, cookies):
-    """Sign the arm's running browser in with Playwright storage-state cookies."""
-    _SIGN_IN[arm](cookies)
+def login(arm, cookies, origins):
+    """Sign the arm's running browser in with a Playwright storage state: cookies and each origin's localStorage."""
+    _SIGN_IN[arm](cookies, origins)
 
 
 def firefox():
@@ -115,8 +115,9 @@ def mozilla(tmp):
     gecko = Gecko(firefox(), tmp / 'profile', args=['--marionette', '--width=1280', '--height=720'],
                   prefs={'marionette.port': port})
 
-    def sign_in(cookies):
+    def sign_in(cookies, origins):
         gecko.ask(cookies=cookies)
+        gecko.ask(storage=origins)
         gecko.ask(end=True)  # Firefox takes one BiDi session at a time; the server needs it next
     _SIGN_IN['mozilla'] = sign_in
     try:
@@ -157,7 +158,7 @@ def dh1011(tmp):
                 raise RuntimeError(f'dh1011 pairing failed: {text[:300]}')
         finally:
             app.close()  # the daemon outlives it, for the agent's own server process
-        _SIGN_IN['dh1011'] = lambda cookies: gecko.ask(cookies=cookies)
+        _SIGN_IN['dh1011'] = lambda cookies, origins: (gecko.ask(cookies=cookies), gecko.ask(storage=origins))
         yield server
     finally:
         try:

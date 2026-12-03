@@ -6,6 +6,7 @@
 // Prints {"ready": true, ...} once extensions are installed, then reads JSON lines on stdin:
 //   {"eval": "<js>", "url": "moz-extension://.../popup.html"}  runs code in that extension page (opened if needed)
 //   {"cookies": [<Playwright storage-state cookie>]}           signs the browser in (WebArena-Pro)
+//   {"storage": [<Playwright storage-state origin>]}           sets each origin's localStorage (sites that sign in there)
 //   {"end": true}                                              ends the BiDi session, so a server may start its own
 // and answers each with one JSON line. Closing stdin kills the browser.
 import { spawn } from 'node:child_process';
@@ -79,6 +80,19 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
           httpOnly: !!c.httpOnly, secure: !!c.secure, ...sameSite, ...(c.expires > 0 ? { expiry: Math.floor(c.expires) } : {}),
         } });
       }
+      out({ ok: true }); continue;
+    }
+    if (req.storage) {
+      // In the first tab, not a new one: browsingContext.create times out in Playwright's headless Firefox build.
+      const context = (await cmd('browsingContext.getTree', {})).contexts[0].context;
+      for (const origin of req.storage) {
+        await cmd('browsingContext.navigate', { context, url: origin.origin, wait: 'complete' });
+        const items = JSON.stringify(origin.localStorage.map((i) => [i.name, i.value]));
+        await cmd('script.evaluate', {
+          expression: `for (const [k, v] of ${items}) localStorage.setItem(k, v); 1`, target: { context }, awaitPromise: false,
+        });
+      }
+      await cmd('browsingContext.navigate', { context, url: 'about:blank', wait: 'complete' });
       out({ ok: true }); continue;
     }
     const r = await cmd('script.evaluate', {

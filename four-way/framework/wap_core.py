@@ -1,9 +1,9 @@
 """WebArena-Pro Core bridge. Runs inside the webarena-pro-core virtualenv (Python 3.12+), not the runner's.
 
-  tasks                      -> JSON list of the deterministic light-site subset
+  tasks                      -> JSON list of the tasks this harness can grade on the sites below
   prepare TASK_ID DIR        -> reset the task's sites, log in, write DIR/{prepare.json,<site>.json}
   grade TASK_ID DIR ANSWER   -> run the task's evaluation DAG; print {score, success, nodes}
-  control DIR                -> negative control: every task, reset and graded with no action, must fail
+  control DIR [TASK_ID...]   -> negative control: each task (default all), reset and graded with no action, must fail
 
 Only tasks whose every rubric node starts with an authoritative backend_state or answer_match check are
 selected, so grading never depends on which browser tool produced the trajectory. Later strategies (UI
@@ -23,9 +23,10 @@ from webarena_pro_core.state_reset import reset_site
 from webarena_pro_core.task import load_task_configs
 from webarena_pro_core.website_metadata import deployed_website_urls
 
-# Sites whose images are under 150 MB compressed (paper Table 16); together they fit a laptop VM.
+# Sites whose images are under 150 MB compressed (paper Table 16), plus three under 700 MB added on 2026-12-03 for
+# tasks beyond the first 26. Together they fit a 4-core, 16 GB, 32 GB-disk Codespace.
 LIGHT = {'flight-search', 'minerva-lite', 'password-manager', 'pipedrive', 'travelmap', 'thunderbird', 'x-lite',
-         'jobportal'}
+         'jobportal', 'acidwave', 'mydrive', 'erp-next'}
 AUTHORITATIVE = {'backend_state', 'answer_match'}
 
 
@@ -106,9 +107,9 @@ def grade(task_id, folder, answer):
     return {'score': score, 'success': score >= 1.0, 'nodes': nodes}
 
 
-def control(folder):
+def control(folder, *task_ids):
     out = {}
-    for task_id in subset():
+    for task_id in task_ids or subset():
         prepare(task_id, Path(folder) / task_id)
         result = grade(task_id, Path(folder) / task_id, 'done')
         out[task_id] = {'score': result['score'], 'success': result['success']}

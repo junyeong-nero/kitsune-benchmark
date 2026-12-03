@@ -2,20 +2,30 @@
 
 [Documentation index](README.md) · [Project README](../README.md)
 
-`benchmark.py` plans or executes one serial matrix: 13 WebArena-Pro tasks × 6 browser arms × 2 billing modes of
-Claude Code on `claude-opus-5-5`, **156 attempts**. Codex is not in the matrix.
+`benchmark.py` plans or executes one serial matrix: 33 WebArena-Pro tasks × 6 browser arms × 2 billing modes of
+Claude Code on `claude-opus-5-5`, **396 attempts**. Codex is not in the matrix.
 
 | Arms | Where |
 | --- | --- |
 | Aside, EgoLite | macOS agent host only (signed apps) |
 | Playwright MCP, Kitsune, `mozilla/firefox-mcp`, `dh1011/firefox-mcp` | macOS, Windows or Linux agent host |
 
-On Windows or Linux the default plan has the four portable arms: **104 attempts**. The local fixture track
+On Windows or Linux the default plan has the four portable arms: **264 attempts**. The local fixture track
 (`local.py`, 12 loopback pages) was retired on 2026-12-02; its reports stay in [results](results/README.md).
 
-The task set was cut from 26 to 13 on 2026-12-02. In nine runs of the 26, 13 tasks failed on every arm every time, so
-they measured nothing about the tools. The 13 kept are the 12 that always passed plus `wap-077`, the only one whose
-result changed. Reports before that date use the 26.
+**Task set (2026-12-03): 33 tasks on acidwave (14), mydrive (10) and erp-next (9); 29 test, 4 dev.**
+
+- The first set had 26 tasks on eight light sites. In nine runs, 12 passed on every arm every time and 13 failed on
+  every arm every time; only `wap-077` changed, on the wording of the agent's answer. It no longer separated tools.
+- Those 26 were every task this harness can grade on those sites, so the new set needed new sites. The three added
+  ones have images under 700 MB; `yt-lite` (30 GB) and `immich` (7 GB) do not fit a Codespace.
+- The 33 are all the tasks on the three sites that Core grades from server state or an exact answer. They were not
+  chosen by any tool's results. **No agent has run them yet**: the first run is the next Kitsune release check.
+- Checked without a model: every task prepares and grades, and none passes with no action (negative control);
+  Playwright MCP, Kitsune, `mozilla` and `dh1011` start signed in on all three sites. The Aside and EgoLite sign-in
+  for these sites is written but has not been run.
+- Many acidwave and mydrive tasks need the content of songs, images or videos, so expect failures that are about
+  the model's reach, not the browser tool. Reports before 2026-12-03 use the 26 (or, on 2026-12-02, 13 of them).
 
 | Harness | Billing | Order |
 | --- | --- | --- |
@@ -70,11 +80,14 @@ git -C webarena-pro checkout 42f4a076
 cd webarena-pro/webarena-pro-core
 uv sync --python 3.12 --locked
 PLAYWRIGHT_SKIP_BROWSER_GC=1 uv run python -m playwright install firefox
-WP_URL_MODE=port uv run webarena-pro env start flight-search jobportal minerva-lite password-manager pipedrive thunderbird travelmap x-lite --wait-timeout 300
+WP_URL_MODE=port uv run webarena-pro env start acidwave mydrive erp-next --wait-timeout 900
 export BENCH_WAP_CORE="$PWD"  # set this on the agent host too, to this site-host path
 ```
 
-### 3. Block container internet egress
+### 3. Block container internet egress (flight-search tasks only)
+
+The current task set does not use flight-search, so skip this unless you run tasks from the first set (which also
+needs `env start flight-search jobportal minerva-lite password-manager pipedrive thunderbird travelmap x-lite`).
 
 Disable container internet egress on the site host while still allowing localhost and forwarded clients to reach the sites. Otherwise the flight-search backend geolocates the host, and prepare rejects any environment other than US/USD.
 
@@ -97,7 +110,7 @@ export CS=your-codespace-name
 gh codespace ssh -c "$CS" -- 'cat > /tmp/wap_core.py' < four-way/framework/wap_core.py
 export BENCH_WAP_SSH="gh codespace ssh -c $CS --" BENCH_WAP_SCRIPT=/tmp/wap_core.py
 export BENCH_WAP_CORE=/absolute/remote/path/to/webarena-pro-core
-gh codespace ssh -c "$CS" -- -N $(for p in 3001 4601 4701 5201 7001 7101 9101 3201; do printf -- '-L %s:localhost:%s ' $p $p; done)  # leave running in another terminal
+gh codespace ssh -c "$CS" -- -N $(for p in 9401 6001 9201; do printf -- '-L %s:localhost:%s ' $p $p; done)  # leave running in another terminal
 ```
 
 The runner does not start, pay for or stop a Codespace.
@@ -114,7 +127,7 @@ Run the two billing modes as separate steps, and check the cost of step 1 before
 
 ```sh
 python3 benchmark.py                                                      # print the plan; no model/browser/site access
-python3 benchmark.py --execute --allow-api-billing --task wap-199 --out runs/smoke  # optional one-task smoke, both billing modes
+python3 benchmark.py --execute --allow-api-billing --task wap-047 --out runs/smoke  # optional one-task smoke, both billing modes
 python3 benchmark.py --execute --harness claude-api --allow-api-billing   # step 1: API-key cells
 python3 benchmark.py --execute --harness claude                           # step 2: subscription cells
 ```
@@ -182,16 +195,15 @@ $env:BENCH_WAP_SSH = "gh codespace ssh -c $env:CS --"
 $env:BENCH_WAP_SCRIPT = "/tmp/wap_core.py"
 $env:BENCH_WAP_CORE = "/absolute/remote/path/to/webarena-pro-core"
 # In another terminal, leave running:
-gh codespace ssh -c $env:CS -- -N -L 3001:localhost:3001 -L 4601:localhost:4601 -L 4701:localhost:4701 -L 5201:localhost:5201 -L 7001:localhost:7001 -L 7101:localhost:7101 -L 9101:localhost:9101 -L 3201:localhost:3201
+gh codespace ssh -c $env:CS -- -N -L 9401:localhost:9401 -L 6001:localhost:6001 -L 9201:localhost:9201
 
-uv run --no-project python benchmark.py --execute --harness claude --arm playwright --arm kitsune --task wap-199  # smoke
+uv run --no-project python benchmark.py --execute --harness claude --arm playwright --arm kitsune --task wap-047  # smoke
 uv run --no-project python benchmark.py --execute --harness claude --arm playwright --arm kitsune
 ```
 
 - If `claude` resolves to an npm `claude.cmd` shim, set `BENCH_CLAUDE` to a `claude.exe`. `cmd.exe` cannot pass
   the multi-line prompt.
-- A Codespace's `/tmp` is emptied when it restarts: copy `wap_core.py` again, restart the sites and reapply the
-  egress rules.
+- A Codespace's `/tmp` is emptied when it restarts: copy `wap_core.py` again and restart the sites.
 - `npm run setup:firefox` and `npm run benchmark` use POSIX shell syntax; use the commands above instead.
 - For the `mozilla` and `dh1011` arms, build the two checkouts as in step 1 and set `BENCH_FAMILY_ROOT`.
 
