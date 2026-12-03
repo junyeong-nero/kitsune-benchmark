@@ -15,6 +15,6 @@ Source layout:
 | `benchmark.py` | Plans or executes the matrix |
 | `four-way/framework/` | One attempt: site reset and login, browser arm, Claude Code invocation, transcript parsing, grading. `family.py` and `gecko.mjs` set up the `mozilla` and `dh1011` arms |
 | `scripts/` | `mcp_tools_cost.py`: `tools/list` token cost of an MCP server. `wap_manifest.py`: writes the task manifest from a WebArena-Pro checkout |
-| `four-way/testset/webarena-pro.json` | 13-task manifest (26 until 2026-12-02) |
+| `four-way/testset/webarena-pro.json` | 33-task manifest (a different 26 until 2026-12-02) |
 | `summary.py` | Summaries and shareable CSV from `results.jsonl` |
 | `tests/` | Offline tests |

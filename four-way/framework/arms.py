@@ -101,20 +101,38 @@ def _cookies(login):
             for c in json.loads(Path(path).read_text())['cookies']]
 
 
+def _origins(login):
+    """Playwright storage-state origins that carry localStorage (acidwave signs in there, not with a cookie)."""
+    return [o for path in login['states'].values()
+            for o in json.loads(Path(path).read_text()).get('origins', []) if o.get('localStorage')]
+
+
+def _set_storage_js(origin):
+    return f'for (const [k, v] of {json.dumps([[i["name"], i["value"]] for i in origin["localStorage"]])}) localStorage.setItem(k, v)'
+
+
 def pre_login(arm, settings, folder, login):
     """Sign the arm's browser in before the agent starts (WebArena-Pro); returns settings for this attempt."""
     if arm == 'playwright':
         merged = folder / 'storage-state.json'
-        merged.write_text(json.dumps({'cookies': [c for _, c in _cookies(login)], 'origins': []}))
+        merged.write_text(json.dumps({'cookies': [c for _, c in _cookies(login)], 'origins': _origins(login)}))
         return {**settings, 'args': [*settings.get('args', []), '--storage-state', str(merged)]}
     if arm in family.ARMS:
-        family.login(arm, [c for _, c in _cookies(login)])
+        family.login(arm, [c for _, c in _cookies(login)], _origins(login))
     if arm == 'kitsune':
-        code = ('import json, sys, kitsune\nb = kitsune.connect()\nfor url, c in json.load(sys.stdin):\n'
+        code = ('import json, sys, kitsune\nb = kitsune.connect()\ncookies, origins = json.load(sys.stdin)\n'
+                'for url, c in cookies:\n'
                 '    r = b.cookies.set(url, c["name"], c["value"], path=c["path"])\n'
-                '    assert r.get("ok"), r\n')
-        subprocess.run([str(Path(settings['command']).with_name('python')), '-c', code], input=json.dumps(_cookies(login)),
-                       text=True, capture_output=True, check=True, timeout=60, env={**os.environ, **settings.get('env', {})})
+                '    assert r.get("ok"), r\n'
+                'for o in origins:\n'
+                '    t = b.new_tab(o["origin"])\n'
+                '    for i in o["localStorage"]:\n'
+                '        r = t.local_storage.set(i["name"], i["value"])\n'
+                '        assert r.get("ok"), r\n'
+                '    t.close()\n')
+        subprocess.run([str(Path(settings['command']).with_name('python')), '-c', code],
+                       input=json.dumps([_cookies(login), _origins(login)]),
+                       text=True, capture_output=True, check=True, timeout=120, env={**os.environ, **settings.get('env', {})})
     return settings
 
 
@@ -177,6 +195,9 @@ def surface(arm, settings, folder, url, mode='isolated', login=None):
                              'if (!r.success) console.log("COOKIE_REJECTED " + c.name); }')
                 if 'COOKIE_REJECTED' in out:
                     raise ValueError('EgoLite rejected a sign-in cookie: ' + out.strip()[-200:])
+                for origin in _origins(login):
+                    vendor(settings, page + f'await p.goto({json.dumps(origin["origin"])});\n'
+                           f'await p.cdp("Runtime.evaluate", {{expression: {json.dumps(_set_storage_js(origin))}}})')
             vendor(settings, page + f'await p.goto({json.dumps(url)})')
         yield ({}, 'Bash', 'Bash(./browser:*)', f'Use Bash only as ./browser followed by one quoted JavaScript argument. {hint}\nCLI reference:\n{guide}')
     finally:
