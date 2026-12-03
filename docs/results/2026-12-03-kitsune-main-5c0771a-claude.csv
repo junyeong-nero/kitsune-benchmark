@@ -1,0 +1,14 @@
+harness,model,split,task,arm,status,score,agent_seconds,tool_calls,tool_errors,input,cached_input,output
+claude,claude-opus-5-5,test,wap-077,kitsune,fail,0.0,30.446,7,0,63172,51519,1248
+claude,claude-opus-5-5,test,wap-138,kitsune,pass,1.0,31.692,9,0,96923,84690,1958
+claude,claude-opus-5-5,test,wap-229,kitsune,pass,1.0,15.528,3,1,28538,22189,624
+claude,claude-opus-5-5,test,wap-230,kitsune,fail,0.0,45.673,13,1,144658,129993,2172
+claude,claude-opus-5-5,test,wap-231,kitsune,pass,1.0,26.783,6,0,74980,62754,1204
+claude,claude-opus-5-5,test,wap-238,kitsune,pass,1.0,61.314,10,0,117196,104431,2164
+claude,claude-opus-5-5,test,wap-239,kitsune,pass,1.0,62.433,6,0,65430,55117,1727
+claude,claude-opus-5-5,dev,wap-142,kitsune,pass,1.0,37.477,12,2,120466,107317,2043
+claude,claude-opus-5-5,dev,wap-143,kitsune,pass,1.0,34.791,10,0,98710,88261,1679
+claude,claude-opus-5-5,dev,wap-144,kitsune,pass,1.0,45.848,9,1,101624,88832,1779
+claude,claude-opus-5-5,dev,wap-199,kitsune,pass,1.0,10.095,3,0,23032,18546,416
+claude,claude-opus-5-5,dev,wap-233,kitsune,pass,1.0,88.928,13,2,164687,149892,3281
+claude,claude-opus-5-5,dev,wap-244,kitsune,pass,1.0,31.232,6,0,63829,53973,1279
