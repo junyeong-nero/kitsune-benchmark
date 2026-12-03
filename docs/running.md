@@ -2,30 +2,39 @@
 
 [Documentation index](README.md) · [Project README](../README.md)
 
-`benchmark.py` plans or executes one serial matrix: 33 WebArena-Pro tasks × 6 browser arms × 2 billing modes of
-Claude Code on `claude-opus-5-5`, **396 attempts**. Codex is not in the matrix.
+`benchmark.py` plans or executes one serial matrix: 20 WebArena-Pro tasks × 6 browser arms × 2 billing modes of
+Claude Code on `claude-opus-5-5`, **240 attempts**. Codex is not in the matrix.
 
 | Arms | Where |
 | --- | --- |
 | Aside, EgoLite | macOS agent host only (signed apps) |
 | Playwright MCP, Kitsune, `mozilla/firefox-mcp`, `dh1011/firefox-mcp` | macOS, Windows or Linux agent host |
 
-On Windows or Linux the default plan has the four portable arms: **264 attempts**. The local fixture track
+On Windows or Linux the default plan has the four portable arms: **160 attempts**. The local fixture track
 (`local.py`, 12 loopback pages) was retired on 2026-12-02; its reports stay in [results](results/README.md).
 
-**Task set (2026-12-03): 33 tasks on acidwave (14), mydrive (10) and erp-next (9); 29 test, 4 dev.**
+**Task set (2026-12-03): 20 tasks, a sample stratified over 18 sites; 15 test, 5 dev.**
 
-- The first set had 26 tasks on eight light sites. In nine runs, 12 passed on every arm every time and 13 failed on
-  every arm every time; only `wap-077` changed, on the wording of the agent's answer. It no longer separated tools.
-- Those 26 were every task this harness can grade on those sites, so the new set needed new sites. The three added
-  ones have images under 700 MB; `yt-lite` (30 GB) and `immich` (7 GB) do not fit a Codespace.
-- The 33 are all the tasks on the three sites that Core grades from server state or an exact answer. They were not
-  chosen by any tool's results. **No agent has run them yet**: the first run is the next Kitsune release check.
-- Checked without a model: every task prepares and grades, and none passes with no action (negative control);
-  Playwright MCP, Kitsune, `mozilla` and `dh1011` start signed in on all three sites. The Aside and EgoLite sign-in
-  for these sites is written but has not been run.
-- Many acidwave and mydrive tasks need the content of songs, images or videos, so expect failures that are about
-  the model's reach, not the browser tool. Reports before 2026-12-03 use the 26 (or, on 2026-12-02, 13 of them).
+- **Pool.** WebArena-Pro has 400 tasks on 20 sites. This harness grades only tasks whose every rubric node starts with
+  a server-state or exact-answer check: 116 tasks, 85 of them on a single site
+  ([pool](../four-way/testset/webarena-pro-pool.json)). `yt-lite` and `immich` have no such single-site task.
+- **Sample.** Every site gets one task; the two remaining seats go by largest remainder to the sites with the most
+  tasks (acidwave and mydrive, 2 each). Tasks within a site are drawn with a fixed seed:
+  `python3 scripts/wap_manifest.py four-way/testset/webarena-pro-pool.json 42f4a076 four-way/testset/webarena-pro.json --sample 20 --seed 20261203`.
+  No tool's results were used.
+- **Why it changed.** The first set had 26 tasks on eight sites. In nine runs, 12 passed on every arm every time and
+  13 failed on every arm every time; only `wap-077` changed, on the wording of the agent's answer. Eight of the 20
+  come from that set (four from each group), because the draw ignores earlier results.
+- **Checked without a model:**
+  - All 85 single-site pool tasks prepare and grade, and none passes with no action (negative control).
+  - Playwright MCP, Kitsune, `mozilla` and `dh1011` start signed in on each of the ten sites the first set did not
+    use.
+- **Not checked:**
+  - **No agent has run the twelve new tasks.** The first run is the next Kitsune release check.
+  - The Aside and EgoLite sign-in for the ten new sites is written but has not been run.
+- **Expect some failures that are not about the browser tool.** Both acidwave tasks need the content of songs. The
+  mattermost task starts as an admin who is in no team (upstream's design).
+- Reports before 2026-12-03 use the 26 (or, on 2026-12-02, 13 of them).
 
 | Harness | Billing | Order |
 | --- | --- | --- |
@@ -73,6 +82,7 @@ git clone https://github.com/dh1011/firefox-mcp dh1011_firefox-mcp && (cd dh1011
 ### 2. Site host
 
 Use a disposable Linux Docker host with `uv`, preferably separate from a memory-constrained agent host. Site resets destroy changes.
+The 18 images take about 28 GB and the running sites about 5 GB of RAM.
 
 ```sh
 git clone https://github.com/McGill-NLP/webarena-pro.git
@@ -80,16 +90,28 @@ git -C webarena-pro checkout 42f4a076
 cd webarena-pro/webarena-pro-core
 uv sync --python 3.12 --locked
 PLAYWRIGHT_SKIP_BROWSER_GC=1 uv run python -m playwright install firefox
-WP_URL_MODE=port uv run webarena-pro env start acidwave mydrive erp-next --wait-timeout 900
+WP_URL_MODE=port uv run webarena-pro env start acidwave mydrive erp-next firefly metabase penpot mattermost notion nextcloud peppermint \
+  flight-search jobportal minerva-lite password-manager pipedrive thunderbird travelmap x-lite --wait-timeout 900
 export BENCH_WAP_CORE="$PWD"  # set this on the agent host too, to this site-host path
 ```
 
-### 3. Block container internet egress (flight-search tasks only)
+**In a Codespace** the Docker image store (32 GB) is too small. Before starting the sites, put containerd's storage on
+a file system in `/tmp` (about 110 GB free; emptied when the Codespace restarts, so the images are pulled again):
 
-The current task set does not use flight-search, so skip this unless you run tasks from the first set (which also
-needs `env start flight-search jobportal minerva-lite password-manager pipedrive thunderbird travelmap x-lite`).
+```sh
+sudo pkill -x dockerd; sudo pkill -x containerd; sleep 3; sudo rm -f /var/run/docker.pid
+sudo truncate -s 90G /tmp/ctrd.img && sudo mkfs.ext4 -q -F /tmp/ctrd.img
+sudo rm -rf /var/lib/containerd/* && sudo mount -o loop /tmp/ctrd.img /var/lib/containerd
+sudo sh -c 'nohup containerd > /tmp/containerd.log 2>&1 &'; sleep 4
+sudo sh -c 'nohup dockerd --containerd /run/containerd/containerd.sock --dns 168.63.129.16 > /tmp/dockerd.log 2>&1 &'
+```
 
-Disable container internet egress on the site host while still allowing localhost and forwarded clients to reach the sites. Otherwise the flight-search backend geolocates the host, and prepare rejects any environment other than US/USD.
+A directory in `/tmp` does not work in place of the image file: `/tmp` has default ACLs that the image layers
+inherit, and containers then fail with `Permission denied`.
+
+### 3. Block container internet egress
+
+Needed for the flight-search task. Disable container internet egress on the site host while still allowing localhost and forwarded clients to reach the sites. Otherwise the flight-search backend geolocates the host, and prepare rejects any environment other than US/USD.
 
 On a Docker host with the default `172.17.0.0/16` bridge and the iptables backend, the run used these rules. Adapt them to your bridge and reapply after a host restart. They affect every container on that bridge, not just the selected apps.
 
@@ -110,7 +132,7 @@ export CS=your-codespace-name
 gh codespace ssh -c "$CS" -- 'cat > /tmp/wap_core.py' < four-way/framework/wap_core.py
 export BENCH_WAP_SSH="gh codespace ssh -c $CS --" BENCH_WAP_SCRIPT=/tmp/wap_core.py
 export BENCH_WAP_CORE=/absolute/remote/path/to/webarena-pro-core
-gh codespace ssh -c "$CS" -- -N $(for p in 9401 6001 9201; do printf -- '-L %s:localhost:%s ' $p $p; done)  # leave running in another terminal
+gh codespace ssh -c "$CS" -- -N $(for p in 9401 6001 9201 4801 6101 9001 5101 7301 3101 9301 3001 4601 7001 3201 9101 5201 4701 7101; do printf -- '-L %s:localhost:%s ' $p $p; done)  # leave running in another terminal
 ```
 
 The runner does not start, pay for or stop a Codespace.
@@ -127,7 +149,7 @@ Run the two billing modes as separate steps, and check the cost of step 1 before
 
 ```sh
 python3 benchmark.py                                                      # print the plan; no model/browser/site access
-python3 benchmark.py --execute --allow-api-billing --task wap-047 --out runs/smoke  # optional one-task smoke, both billing modes
+python3 benchmark.py --execute --allow-api-billing --task wap-199 --out runs/smoke  # optional one-task smoke, both billing modes
 python3 benchmark.py --execute --harness claude-api --allow-api-billing   # step 1: API-key cells
 python3 benchmark.py --execute --harness claude                           # step 2: subscription cells
 ```
@@ -195,15 +217,17 @@ $env:BENCH_WAP_SSH = "gh codespace ssh -c $env:CS --"
 $env:BENCH_WAP_SCRIPT = "/tmp/wap_core.py"
 $env:BENCH_WAP_CORE = "/absolute/remote/path/to/webarena-pro-core"
 # In another terminal, leave running:
-gh codespace ssh -c $env:CS -- -N -L 9401:localhost:9401 -L 6001:localhost:6001 -L 9201:localhost:9201
+$fwd = 9401,6001,9201,4801,6101,9001,5101,7301,3101,9301,3001,4601,7001,3201,9101,5201,4701,7101 | ForEach-Object { '-L', "${_}:localhost:${_}" }
+gh codespace ssh -c $env:CS -- -N @fwd
 
-uv run --no-project python benchmark.py --execute --harness claude --arm playwright --arm kitsune --task wap-047  # smoke
+uv run --no-project python benchmark.py --execute --harness claude --arm playwright --arm kitsune --task wap-199  # smoke
 uv run --no-project python benchmark.py --execute --harness claude --arm playwright --arm kitsune
 ```
 
 - If `claude` resolves to an npm `claude.cmd` shim, set `BENCH_CLAUDE` to a `claude.exe`. `cmd.exe` cannot pass
   the multi-line prompt.
-- A Codespace's `/tmp` is emptied when it restarts: copy `wap_core.py` again and restart the sites.
+- A Codespace's `/tmp` is emptied when it restarts: copy `wap_core.py` again, redo the image-store step, restart the
+  sites and reapply the egress rules.
 - `npm run setup:firefox` and `npm run benchmark` use POSIX shell syntax; use the commands above instead.
 - For the `mozilla` and `dh1011` arms, build the two checkouts as in step 1 and set `BENCH_FAMILY_ROOT`.
 
