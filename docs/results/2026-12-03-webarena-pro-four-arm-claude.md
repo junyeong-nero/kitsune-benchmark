@@ -22,7 +22,8 @@ numbers. Aside and EgoLite were not run.
 - **Against 2026-12-02 (`71e7cd0`):** Kitsune's fixed cost fell from 2,577 to 1,500 tokens per request. Its total
   input fell 4% (1,158k → 1,113k), with more calls (105 vs 96) and requests (118 vs 109).
 
-[Metrics (CSV)](2026-12-03-webarena-pro-four-arm-claude.csv). Recompute with `python3 summary.py <csv>`.
+[Metrics (CSV)](2026-12-03-webarena-pro-four-arm-claude.csv). Recompute with `python3 summary.py <csv>`. The CSV does
+not carry requests (`num_turns`): those figures, and the estimate built on them, come from the private transcripts.
 
 ## Results (`claude` subscription, 52 attempts)
 
@@ -97,7 +98,7 @@ Same tasks, prompt, model, sites, harness and arm order. Only Kitsune's version 
 - **Calls drive cost here, not fixed cost.** Per request, Kitsune's fixed cost is now 596 tokens above dh1011's.
   Before kitsune#698 it was 1,673. The remaining gap is mostly Kitsune's 15 extra calls (105 vs 90), and `wap-230`
   accounts for 8 of them.
-- **Playwright and mozilla pay per step.** They took 16 and 33 calls per task against 7–8 for the two one-tool
+- **Playwright and mozilla pay per step.** They took 16 and 33 calls per task against 7–8 for the two small-surface
   servers, and each call returns a snapshot. mozilla's `wap-239` took 75 calls and 1,015k input.
 - **Tool errors.**
   - Kitsune: 4, each a stopped script costing one extra call:

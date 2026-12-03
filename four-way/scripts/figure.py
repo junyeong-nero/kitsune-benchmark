@@ -101,9 +101,8 @@ def render(s, spec):
             f'<text x="{LEFT}" y="122" fill="{CREAM}" font-size="38" font-weight="700">{spec["headline"]}</text>',
             f'<text x="{LEFT}" y="156" fill="#b5ccc1" font-size="18">{spec["subtitle"]}</text>',
             icon('arm-kitsune', RIGHT - 60 * (1 - ARM_PAD), 38 - 60 * ARM_PAD, 60)]
-    # Legend, aligned to the input bar column.
-    out += [f'<rect x="{COL_INPUT[0]}" y="196" width="36" height="16" rx="4" fill="#d3ded0"/>',
-            f'<text x="{COL_INPUT[0] + 46}" y="209" fill="#d3ded0" font-size="15">{spec["legend"]}</text>']
+    # The agent, aligned to the input bar column. One harness, so no swatch: each arm has its own colour.
+    out.append(f'<text x="{COL_INPUT[0]}" y="209" fill="#d3ded0" font-size="15">{spec["legend"]}</text>')
     # Column headers.
     y = ROW_TOP - 22
     out += [f'<text x="{COL_TOOL[0]}" y="{y}" fill="{MUTED}" font-size="13" font-weight="700" letter-spacing="1.2">TOOL</text>',
