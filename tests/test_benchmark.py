@@ -1,5 +1,6 @@
 import csv
 from contextlib import nullcontext, redirect_stdout
+import importlib.util
 import io
 import json
 from pathlib import Path
@@ -42,6 +43,18 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(len(rows), 208)
         self.assertEqual(sum(r['status']=='error' for r in rows), 4)
         self.assertEqual(sum(bool(r['input']) for r in rows), 204)
+
+    def test_four_arm_figure_matches_published_svg(self):
+        spec = importlib.util.spec_from_file_location('figure', bench.ROOT/'scripts/figure.py')
+        figure = importlib.util.module_from_spec(spec); spec.loader.exec_module(figure)
+        docs = bench.ROOT.parent/'docs'
+        name = '2026-12-03-webarena-pro-four-arm-claude'
+        with (docs/f'results/{name}.csv').open() as f:
+            summary = figure.summarize(csv.DictReader(f), 'claude')
+        self.assertEqual({k: (v['pass'], v['attempts']) for k, v in summary.items()},
+                         {'kitsune': (12, 13), 'dh1011': (13, 13), 'playwright': (13, 13), 'mozilla': (12, 13)})
+        svg = figure.render(summary, figure.FIGURES['2026-12-03-webarena-pro-four-arm'])
+        self.assertEqual(svg, (docs/f'assets/{name}.svg').read_text())
 
     def test_single_task_execution_records_twelve_cells(self):
         with tempfile.TemporaryDirectory() as tmp:

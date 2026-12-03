@@ -13,7 +13,7 @@ sites actually received, not the agent's reply.
 
 Attempts run serially and the starting arm rotates by task. Codex is not in the matrix. The separate local fixture
 track (12 loopback pages) was retired on 2026-12-02: every capable tool passed all of it. The results below use the
-earlier 26-task set, which stopped separating tools ([why](docs/running.md)).
+earlier 26-task set or 13 tasks of it, which stopped separating tools ([why](docs/running.md)).
 
 ## How to run
 
@@ -32,7 +32,30 @@ Offline tests: `python3 -m unittest discover -s tests -v`.
 
 ## Results
 
-### Four-way, WebArena-Pro
+### Four Firefox MCP servers, WebArena-Pro (latest)
+
+[2026-12-03](docs/results/2026-12-03-webarena-pro-four-arm-claude.md), 13 tasks, `claude` subscription, 52 attempts.
+Kitsune is main `571ca21`, the 0.9.0 release code. Aside and EgoLite were not in this run.
+
+[![WebArena-Pro, 13 tasks, four Firefox MCP servers](docs/assets/2026-12-03-webarena-pro-four-arm-claude.svg)](docs/results/2026-12-03-webarena-pro-four-arm-claude.md)
+
+| Tool | Passed | Mean calls | Input, 13 tasks | Fixed tokens |
+| --- | ---: | ---: | ---: | ---: |
+| `dh1011/firefox-mcp` `64212a5` | 13/13 | 6.9 | 1,061k | 904 |
+| Kitsune MCP `571ca21` | 12/13 | 8.1 | 1,113k | 1,500 |
+| Playwright MCP 0.0.83 | 13/13 | 16.4 | 3,112k | 6,796 |
+| `mozilla/firefox-mcp` `a8e26ab` | 12/13 | 32.8 | 5,338k | 7,978 |
+
+Pass rate does not separate them. Both misses are `wap-077`, where all four reported the same flight and only some
+answers included its number. Cost separates the two small-surface servers from the other two:
+
+- Kitsune used 5% more input than dh1011, which is within the run-to-run variation.
+- Playwright MCP used 2.8× Kitsune's input, and mozilla 4.8×.
+- Against 2026-12-02, Kitsune's fixed cost fell from 2,577 to 1,500 tokens, but its total input fell only 4%.
+
+One mozilla cell was rerun after the site failed mid-attempt.
+
+### Four-way, WebArena-Pro (history)
 
 The last full run (2026-11-20) predates the current matrix: it compared Claude Code (subscription) with Codex.
 
@@ -70,7 +93,7 @@ review filed [Kitsune #666–#670](https://github.com/junyeong-nero/kitsune/issu
 tool errors from 13 to 6. Transcript review filed
 [Kitsune #678–#686](https://github.com/junyeong-nero/kitsune/issues/678).
 
-### Firefox MCP servers
+### Firefox MCP servers (history)
 
 [WebArena-Pro, 13 tasks](docs/results/2026-12-02-webarena-pro-firefox-family.md) (2026-12-02, `claude` subscription,
 Kitsune `71e7cd0`, run with four arms):
