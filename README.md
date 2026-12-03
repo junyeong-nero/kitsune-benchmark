@@ -37,7 +37,13 @@ Offline tests: `python3 -m unittest discover -s tests -v`.
 [2026-12-03](docs/results/2026-12-03-webarena-pro-four-arm-claude.md), 13 tasks, `claude` subscription, 52 attempts.
 Kitsune is main `571ca21`, the 0.9.0 release code. Aside and EgoLite were not in this run.
 
-[![WebArena-Pro, 13 tasks, four Firefox MCP servers](docs/assets/2026-12-03-webarena-pro-four-arm-claude.svg)](docs/results/2026-12-03-webarena-pro-four-arm-claude.md)
+[![WebArena-Pro, 13 tasks. MCP servers, 2026-12-03: Kitsune 12/13, 86k input and 8.1 calls per attempt; Playwright MCP 13/13, 239k, 16.4; mozilla/firefox-mcp 12/13, 411k, 32.8. Agentic browsers, the same 13 tasks from the 2026-11-20 run: Aside 12/13, 227k, 11.6; EgoLite 12/13, 176k, 7.8.](docs/assets/2026-12-03-webarena-pro-grouped.svg)](docs/results/2026-12-03-webarena-pro-four-arm-claude.md)
+
+The figure shows three of this run's servers, then Aside and EgoLite on the same 13 tasks taken from the
+[2026-11-20 run](docs/results/2026-11-20-webarena-pro-four-way.md) (`claude` subscription, `claude-opus-5-5`). Both
+runs count calls and input the same way; for Aside and EgoLite a call is one CLI command running a JavaScript snippet.
+`dh1011/firefox-mcp` appears only in the table below and in the
+[report](docs/results/2026-12-03-webarena-pro-four-arm-claude.md), whose own figure shows all four servers.
 
 | Tool | Passed | Mean calls | Input, 13 tasks | Fixed tokens |
 | --- | ---: | ---: | ---: | ---: |
