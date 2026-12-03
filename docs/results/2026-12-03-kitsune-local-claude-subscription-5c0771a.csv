@@ -1,0 +1,13 @@
+harness,model,split,task,arm,status,score,agent_seconds,tool_calls,tool_errors,input,cached_input,output
+claude,claude-opus-5-5,,dispatch,kitsune,pass,,10.893,3,0,22354,16316,419
+claude,claude-opus-5-5,,preferences,kitsune,pass,,8.545,3,0,22248,18252,419
+claude,claude-opus-5-5,,directory,kitsune,pass,,11.28,4,0,27512,23602,507
+claude,claude-opus-5-5,,catalog,kitsune,pass,,9.39,3,0,22160,18148,560
+claude,claude-opus-5-5,,ticket,kitsune,pass,,10.251,3,0,22528,18477,449
+claude,claude-opus-5-5,,mail,kitsune,pass,,20.888,2,0,16219,12499,364
+claude,claude-opus-5-5,,pager,kitsune,pass,,14.981,4,0,29207,24565,575
+claude,claude-opus-5-5,,confirm,kitsune,pass,,10.315,2,0,15997,12318,325
+claude,claude-opus-5-5,,lazy,kitsune,pass,,24.536,5,0,34344,30006,663
+claude,claude-opus-5-5,,shadow,kitsune,pass,,16.115,4,0,27818,23795,501
+claude,claude-opus-5-5,,frame,kitsune,pass,,8.431,2,0,15947,12397,351
+claude,claude-opus-5-5,,wizard,kitsune,pass,,12.129,4,0,28615,24303,556
