@@ -37,6 +37,16 @@ class BenchmarkTests(unittest.TestCase):
         with patch.object(bench, 'DEFAULT_ARMS', tuple(a for a in bench.ARMS if a not in bench.MAC_ONLY)):
             self.assertEqual({c['arm'] for c in bench.matrix()}, {'playwright', 'kitsune', 'mozilla', 'dh1011'})
 
+    def test_manifest_is_the_seeded_site_sample_of_the_pool(self):
+        import subprocess, sys
+        root = bench.ROOT.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)/'manifest.json'
+            subprocess.run([sys.executable, str(root/'scripts/wap_manifest.py'), str(bench.ROOT/'testset/webarena-pro-pool.json'),
+                            '42f4a076', str(out), '--sample', '20', '--seed', '20261203'], check=True, capture_output=True)
+            self.assertEqual(json.loads(out.read_text(encoding='utf-8')), bench.TASKS)
+        self.assertEqual(len({t['sites'][0] for t in bench.TASKS}), 18)
+
     def test_published_four_way_dataset(self):
         with (bench.ROOT.parent/'docs/results/2026-11-20-webarena-pro-four-way.csv').open() as f:
             rows = list(csv.DictReader(f))

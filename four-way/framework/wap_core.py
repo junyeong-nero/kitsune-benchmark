@@ -23,10 +23,11 @@ from webarena_pro_core.state_reset import reset_site
 from webarena_pro_core.task import load_task_configs
 from webarena_pro_core.website_metadata import deployed_website_urls
 
-# Sites whose images are under 150 MB compressed (paper Table 16), plus three under 700 MB added on 2026-12-03 for
-# tasks beyond the first 26. Together they fit a 4-core, 16 GB, 32 GB-disk Codespace.
+# Every WebArena-Pro site except yt-lite (30 GB image) and immich (7 GB), which have no task this harness can grade
+# on their own anyway. The first 26-task set used only the first eight.
 LIGHT = {'flight-search', 'minerva-lite', 'password-manager', 'pipedrive', 'travelmap', 'thunderbird', 'x-lite',
-         'jobportal', 'acidwave', 'mydrive', 'erp-next'}
+         'jobportal', 'acidwave', 'mydrive', 'erp-next', 'firefly', 'metabase', 'penpot', 'mattermost', 'notion',
+         'nextcloud', 'peppermint'}
 AUTHORITATIVE = {'backend_state', 'answer_match'}
 
 

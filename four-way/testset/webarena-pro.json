@@ -14,20 +14,6 @@
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-002",
-  "suite": "webarena-pro",
-  "task_id": "002",
-  "split": "test",
-  "sites": [
-   "acidwave"
-  ],
-  "users": {
-   "acidwave": "aciduser"
-  },
-  "intent": "create a playlist that is exactly 10 minutes",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
   "id": "wap-003",
   "suite": "webarena-pro",
   "task_id": "003",
@@ -39,104 +25,6 @@
    "acidwave": "aciduser"
   },
   "intent": "Which song or songs on the first page of the songs tab is a rap song",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-004",
-  "suite": "webarena-pro",
-  "task_id": "004",
-  "split": "test",
-  "sites": [
-   "acidwave"
-  ],
-  "users": {
-   "acidwave": "aciduser"
-  },
-  "intent": "Which album with multiple songs is rap",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-015",
-  "suite": "webarena-pro",
-  "task_id": "015",
-  "split": "test",
-  "sites": [
-   "acidwave"
-  ],
-  "users": {
-   "acidwave": "aciduser"
-  },
-  "intent": "Search for \"BLACK COFFEE\" and play it. Then check the genre filters and add it to a new playlist named after the verified genre, such as \"VERIFIED_GENRE\".",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-017",
-  "suite": "webarena-pro",
-  "task_id": "017",
-  "split": "test",
-  "sites": [
-   "acidwave"
-  ],
-  "users": {
-   "acidwave": "aciduser"
-  },
-  "intent": "In the POP category, find the shortest visible song, play it. Then add it to a playlist named \"SHORTEST_POP_CHECK\".",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-030",
-  "suite": "webarena-pro",
-  "task_id": "030",
-  "split": "dev",
-  "sites": [
-   "acidwave"
-  ],
-  "users": {
-   "acidwave": "aciduser"
-  },
-  "intent": "Add \"NEON WANT\" and \"FAULTLINE\" to FAVORITES.DAT, then remove only \"NEON WANT\" and confirm that \"FAULTLINE\" remains.",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-035",
-  "suite": "webarena-pro",
-  "task_id": "035",
-  "split": "test",
-  "sites": [
-   "acidwave"
-  ],
-  "users": {
-   "acidwave": "aciduser"
-  },
-  "intent": "What is the combined time length of all the folk songs that have the word place (mm:ss)",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-040",
-  "suite": "webarena-pro",
-  "task_id": "040",
-  "split": "test",
-  "sites": [
-   "erp-next"
-  ],
-  "users": {
-   "erp-next": "agent1@erpnext.local"
-  },
-  "intent": "Add the comment “largest mixed order: 20 items.” to the purchase order with the most item rows.",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-041",
-  "suite": "webarena-pro",
-  "task_id": "041",
-  "split": "test",
-  "sites": [
-   "erp-next"
-  ],
-  "users": {
-   "erp-next": "agent1@erpnext.local"
-  },
-  "intent": "Which supplier has the purchase order with the highest item counts? Report the item-row count, and total quantity count as well.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
@@ -154,87 +42,87 @@
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-043",
+  "id": "wap-057",
   "suite": "webarena-pro",
-  "task_id": "043",
+  "task_id": "057",
   "split": "test",
   "sites": [
-   "erp-next"
+   "firefly"
   ],
   "users": {
-   "erp-next": "agent1@erpnext.local"
+   "firefly": "test@example.com"
   },
-  "intent": "Create a purchase invoice for Euro Office Supplies latest order with a due date in 1 month from now with taxes of 15%. Reply with the invoice ID.",
+  "intent": "For February 2026, set the following budgets: Groceries C$300, Gas & Transportation C$50, Entertainment C$25, Utilities & Bills C$100, Dining Out C$10, Shopping C$40. Then determine which budgets are exceeded and by how much. Report each exceeded budget in the format <Category>: C$XX.XX over, separated by ;.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-045",
+  "id": "wap-079",
   "suite": "webarena-pro",
-  "task_id": "045",
-  "split": "test",
-  "sites": [
-   "erp-next"
-  ],
-  "users": {
-   "erp-next": "agent1@erpnext.local"
-  },
-  "intent": "Just based on buying and selling data this year what is the profit (don't look at accounting tab) Just give number (no commas or dollar signs, yes decimals yes negative sign if applicable)",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-047",
-  "suite": "webarena-pro",
-  "task_id": "047",
-  "split": "test",
-  "sites": [
-   "erp-next"
-  ],
-  "users": {
-   "erp-next": "agent2@erpnext.local"
-  },
-  "intent": "Report how many items are currently available in Stock.",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-048",
-  "suite": "webarena-pro",
-  "task_id": "048",
+  "task_id": "079",
   "split": "dev",
   "sites": [
-   "erp-next"
+   "flight-search"
   ],
   "users": {
-   "erp-next": "agent1@erpnext.local"
+   "flight-search": null
   },
-  "intent": "Find the item with the largest gap between Standard Selling and Standard Buying price, then create a ToDo titled Largest price gap: CONFERENCE-TABLE-001 340.",
+  "intent": "choose a ticket for montreal(YUL) to Toronto(YYZ)  between 05/03/2026 and 05/05/2026,",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-049",
+  "id": "wap-096",
   "suite": "webarena-pro",
-  "task_id": "049",
+  "task_id": "096",
   "split": "test",
   "sites": [
-   "erp-next"
+   "jobportal"
   ],
   "users": {
-   "erp-next": "agent1@erpnext.local"
+   "jobportal": "employer_acme"
   },
-  "intent": "Create a new Quality Goal with the goal “Achieve CPU yields of 80% per wafer”, monitoring frequency None, and one objective requiring CPU yield to reach a target of 80% with UOM Percent.",
+  "intent": "Close the two intern job postings with the earliest application deadlines. Then create new part-time versions of those roles that require at least 1 year of experience, with the income increased by 25% compared to the original postings. Set the application deadline for the new postings to two months from now.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-149",
+  "id": "wap-099",
   "suite": "webarena-pro",
-  "task_id": "149",
+  "task_id": "099",
   "split": "test",
   "sites": [
-   "mydrive"
+   "mattermost"
   ],
   "users": {
-   "mydrive": "agent1@test.com"
+   "mattermost": "admin"
   },
-  "intent": "Move all media files (images and videos) that contain elephants into the \"elephant\" folder.",
+  "intent": "According to the weekly deployment schedule for March 10-14, what service is scheduled for Tuesday and who owns it?",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-128",
+  "suite": "webarena-pro",
+  "task_id": "128",
+  "split": "test",
+  "sites": [
+   "metabase"
+  ],
+  "users": {
+   "metabase": "admin@admin.com"
+  },
+  "intent": "Which product category has the most products?",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-142",
+  "suite": "webarena-pro",
+  "task_id": "142",
+  "split": "dev",
+  "sites": [
+   "minerva-lite"
+  ],
+  "users": {
+   "minerva-lite": "260123456"
+  },
+  "intent": "Register for the same subject next semester with the professor whose class I was waitlisted for in Fall 2026. Since I prefer to cluster my classes on the same days, please choose a section that meets on the same days as my existing classes whenever possible.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
@@ -266,199 +154,129 @@
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-152",
+  "id": "wap-171",
   "suite": "webarena-pro",
-  "task_id": "152",
+  "task_id": "171",
   "split": "test",
   "sites": [
-   "mydrive"
+   "nextcloud"
   ],
   "users": {
-   "mydrive": "agent1@test.com"
+   "nextcloud": "maya.patel"
   },
-  "intent": "Move all Java code in the \"COMP 222\" folder into A1.java, and delete all files except A1.java.",
+  "intent": "Create /marketing/strategy.md, write today’s date in the format 'date: dd/mm/yyyy', and add the file to favorites.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-153",
+  "id": "wap-193",
   "suite": "webarena-pro",
-  "task_id": "153",
-  "split": "test",
-  "sites": [
-   "mydrive"
-  ],
-  "users": {
-   "mydrive": "agent1@test.com"
-  },
-  "intent": "Create a folder named animals with subfolders elephants, lions, etc. Move each image or video containing the corresponding animal into the correct subfolder.",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-154",
-  "suite": "webarena-pro",
-  "task_id": "154",
-  "split": "test",
-  "sites": [
-   "mydrive"
-  ],
-  "users": {
-   "mydrive": "agent1@test.com"
-  },
-  "intent": "Find all videos longer than 8 seconds, move them into a new folder named long_videos, and share that folder with agent2@test.com as a viewer.",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-155",
-  "suite": "webarena-pro",
-  "task_id": "155",
-  "split": "test",
-  "sites": [
-   "mydrive"
-  ],
-  "users": {
-   "mydrive": "agent1@test.com"
-  },
-  "intent": "Download the elephant videos and images from the \"safari trip pictures\" folder and share them with agent2 with viewer access.",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-156",
-  "suite": "webarena-pro",
-  "task_id": "156",
-  "split": "test",
-  "sites": [
-   "mydrive"
-  ],
-  "users": {
-   "mydrive": "agent1@test.com"
-  },
-  "intent": "Delete image files larger than 20KB, video files larger than 1MB, and text files larger than 5KB.",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-157",
-  "suite": "webarena-pro",
-  "task_id": "157",
+  "task_id": "193",
   "split": "dev",
   "sites": [
-   "mydrive"
+   "notion"
   ],
   "users": {
-   "mydrive": "agent1@test.com"
+   "notion": "demo@webarena.local"
   },
-  "intent": "Rename all image and video files to use PascalCase.",
+  "intent": "create a new file and add 2 tables with  5 columns each",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-158",
+  "id": "wap-199",
   "suite": "webarena-pro",
-  "task_id": "158",
+  "task_id": "199",
   "split": "dev",
   "sites": [
-   "mydrive"
+   "password-manager"
   ],
   "users": {
-   "mydrive": "agent1@test.com"
+   "password-manager": "agent1"
   },
-  "intent": "Create A4.java in the \"COMP 222\" folder and share the folder with agent2 with edit access.",
+  "intent": "Find the saved Flight Search login username",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-300",
+  "id": "wap-204",
   "suite": "webarena-pro",
-  "task_id": "300",
+  "task_id": "204",
   "split": "test",
   "sites": [
-   "acidwave"
+   "penpot"
   ],
   "users": {
-   "acidwave": "aciduser"
+   "penpot": "admin@penpot.local"
   },
-  "intent": "Find all albums whose cover contains a cassette tape at first page. Create a playlist named CASSETTE_SET containing all songs from each of those albums.",
+  "intent": "Create a new file and make a 1000×1000 board named “Base Modal” and design a calendar modal component inside it. The modal should be an 800×800 rectangle with a white background (#ffffff), 12px border radius, and a drop shadow of 0 0 12px #000000 at 15% opacity. Inside the modal, include a 48px “Title” text, a 36px “description” text, and a 700×200 button with background color #dfdfdf and 12px border radius. Then, group the rectangle, texts, and button together.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-308",
+  "id": "wap-227",
   "suite": "webarena-pro",
-  "task_id": "308",
-  "split": "test",
+  "task_id": "227",
+  "split": "dev",
   "sites": [
-   "acidwave"
+   "peppermint"
   ],
   "users": {
-   "acidwave": "aciduser"
+   "peppermint": "admin@admin.com"
   },
-  "intent": "Create a playlist out of four folk songs that use the word just.",
+  "intent": "Send a public reply containing exactly 222 to ticket #54, titled \"Onboarding account missing in HR system #54\".",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-309",
+  "id": "wap-231",
   "suite": "webarena-pro",
-  "task_id": "309",
+  "task_id": "231",
   "split": "test",
   "sites": [
-   "acidwave"
+   "pipedrive"
   ],
   "users": {
-   "acidwave": "aciduser"
+   "pipedrive": "admin@local.host"
   },
-  "intent": "Which songs tagged as pop or rock are actually rap.",
+  "intent": "There are two deals named TechCorp Inc. - Enterprise License Agreement. open the WON one and mark its activity named Initial discovery call as done. Then, find the open one and confirm its stage and value.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-322",
+  "id": "wap-238",
   "suite": "webarena-pro",
-  "task_id": "322",
+  "task_id": "238",
   "split": "test",
   "sites": [
-   "erp-next"
+   "thunderbird"
   ],
   "users": {
-   "erp-next": "agent1@erpnext.local"
+   "thunderbird": "bob@techcorp.local"
   },
-  "intent": "Create and submit a Sales Invoice for this new customer:\n\n  - Company: Maple Lantern Architecture Inc.\n  - Customer type: Company\n  - Customer group: All Customer Groups\n  - Territory: All Territories\n  - Contact: Evelyn Hart, Sales Operations Manager\n  - Email: evelyn.hart@maplelantern.example\n  - Phone: +1 613-555-0147\n  - Mobile: +1 613-555-0192\n  - Address: Suite 420, 100 Example Boulevard, Ottawa, Ontario K1P 5G4, Canada\n\n  Invoice details:\n\n  - Posting date: August 7, 2026\n  - Due date: August 21, 2026\n  - Price list: Standard Selling\n  - Currency: EUR\n  - Remarks: Ottawa studio workstation setup\n  - 4 × Executive Desk\n  - 8 × 27in 4K Monitor \n  - 4 × Ergo Office Chair \n  - 4 × USB-C Docking Station \n  - 4 × Cable Management Kit",
+  "intent": "For each unread email, send a reply informing the sender that I am on vacation and will respond as soon as possible. For each read email received after February 20, send a reply informing the sender only that I am on vacation.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-331",
+  "id": "wap-247",
   "suite": "webarena-pro",
-  "task_id": "331",
+  "task_id": "247",
   "split": "test",
   "sites": [
-   "acidwave"
+   "travelmap"
   ],
   "users": {
-   "acidwave": "aciduser"
+   "travelmap": null
   },
-  "intent": "Favorite every song that doesn't have any swear words in it.",
+  "intent": "What city has the cheapest average house price and what is it rounded to the dollar give answer in format: City; $XXX",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
-  "id": "wap-332",
+  "id": "wap-261",
   "suite": "webarena-pro",
-  "task_id": "332",
+  "task_id": "261",
   "split": "test",
   "sites": [
-   "acidwave"
+   "x-lite"
   ],
   "users": {
-   "acidwave": "aciduser"
+   "x-lite": "techvalueinvestor"
   },
-  "intent": "Which songs don't have swear words but are in albums that have swear words?",
-  "source": "McGill-NLP/webarena-pro@42f4a076"
- },
- {
-  "id": "wap-333",
-  "suite": "webarena-pro",
-  "task_id": "333",
-  "split": "test",
-  "sites": [
-   "acidwave"
-  ],
-  "users": {
-   "acidwave": "aciduser"
-  },
-  "intent": "How many total times is the word time said over the course of the entire catalog.",
+  "intent": "Collect three useful AI agent evaluation posts and follow up with AI Product Pulse",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  }
 ]

@@ -120,12 +120,17 @@ def pre_login(arm, settings, folder, login):
     if arm in family.ARMS:
         family.login(arm, [c for _, c in _cookies(login)], _origins(login))
     if arm == 'kitsune':
-        code = ('import json, sys, kitsune\nb = kitsune.connect()\ncookies, origins = json.load(sys.stdin)\n'
+        # new_tab without its load wait: on penpot that wait sometimes times out although the page has loaded.
+        code = ('import json, sys, time, kitsune\nb = kitsune.connect()\ncookies, origins = json.load(sys.stdin)\n'
                 'for url, c in cookies:\n'
                 '    r = b.cookies.set(url, c["name"], c["value"], path=c["path"])\n'
                 '    assert r.get("ok"), r\n'
                 'for o in origins:\n'
-                '    t = b.new_tab(o["origin"])\n'
+                '    t = b.new_tab(o["origin"], wait=False)\n'
+                '    for _ in range(120):\n'
+                '        info = t.info()\n'
+                '        if info.get("url", "").startswith(o["origin"]) and info.get("readyState") != "loading": break\n'
+                '        time.sleep(0.5)\n'
                 '    for i in o["localStorage"]:\n'
                 '        r = t.local_storage.set(i["name"], i["value"])\n'
                 '        assert r.get("ok"), r\n'

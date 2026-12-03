@@ -7,8 +7,8 @@ sites actually received, not the agent's reply.
 | --- | --- |
 | **Tools (arms)** | Four-way: Aside CLI REPL · EgoLite CLI · Playwright MCP · Kitsune MCP. Other Firefox MCP servers: `mozilla/firefox-mcp` · `dh1011/firefox-mcp` |
 | **Agent** | Claude Code on `claude-opus-5-5`, run twice: `claude-api` (API key) first, then `claude` (subscription) |
-| **Tasks** | 33 WebArena-Pro tasks on acidwave, mydrive and erp-next (29 test, 4 dev), set on 2026-12-03 and not yet run by an agent |
-| **Total** | 33 × 6 × 2 = **396 attempts** on macOS; 33 × 4 × 2 = **264** on Windows or Linux (no Aside or EgoLite) |
+| **Tasks** | 20 WebArena-Pro tasks, a sample stratified over 18 sites (15 test, 5 dev), set on 2026-12-03. Twelve have not been run by an agent yet |
+| **Total** | 20 × 6 × 2 = **240 attempts** on macOS; 20 × 4 × 2 = **160** on Windows or Linux (no Aside or EgoLite) |
 | **Hosts** | Agent host: macOS, Windows or Linux. Site host: Linux with Docker |
 
 Attempts run serially and the starting arm rotates by task. Codex is not in the matrix. The separate local fixture
