@@ -59,7 +59,8 @@ FIGURES = {
         'notes': ['Means per attempt; input includes cache. Both runs count calls and input the same way: a call is one Claude Code tool call,',
                   'that is one MCP call or one Aside/EgoLite CLI command running a JavaScript snippet. A Kitsune script or a CLI command can batch actions.',
                   'One repeat per task. Kitsune main 571ca21 (0.9.0 code). Aside and EgoLite ran in their own apps on existing profiles.',
-                  'Kitsune 4e6d6fb also ran these 13 tasks on 2026-11-20: 13/13, with 100k input and 8.2 calls per attempt.'],
+                  'Kitsune 4e6d6fb also ran these 13 tasks on 2026-11-20: 13/13, with 100k input and 8.2 calls per attempt.',
+                  'The 13 come from earlier runs: 12 tasks every arm there always passed, plus wap-077. They compare cost, not success. No LLM judge: not comparable to the paper.'],
     },
 }
 

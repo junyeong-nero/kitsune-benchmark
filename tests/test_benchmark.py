@@ -49,7 +49,8 @@ class BenchmarkTests(unittest.TestCase):
         figure = importlib.util.module_from_spec(spec); spec.loader.exec_module(figure)
         name = '2026-12-03-webarena-pro-grouped'
         fig = figure.FIGURES[name]
-        mcp, browsers = summaries = figure.load(fig)
+        summaries = figure.load(fig)
+        mcp = summaries[0]
         self.assertEqual([{k: (v['pass'], v['attempts']) for k, v in s.items()} for s in summaries],
                          [{'kitsune': (12, 13), 'playwright': (13, 13), 'mozilla': (12, 13)}, {'aside': (12, 13), 'egolite': (12, 13)}])
         # The headline ratio and the note on Kitsune's 2026-11-20 numbers follow from the CSVs.
@@ -60,7 +61,7 @@ class BenchmarkTests(unittest.TestCase):
         with (figure.RESULTS/fig['groups'][1][0]).open() as f:
             kitsune = figure.summarize(csv.DictReader(f), 'claude', tasks)['kitsune']
         self.assertIn(f'{kitsune["pass"]}/13, with {kitsune["mean_input_tokens"] / 1000:.0f}k input and '
-                      f'{kitsune["mean_tool_calls"]:.1f} calls', fig['notes'][-1])
+                      f'{kitsune["mean_tool_calls"]:.1f} calls', ' '.join(fig['notes']))
         svg = figure.render(summaries, fig)
         self.assertEqual(svg, (bench.ROOT.parent/f'docs/assets/{name}.svg').read_text())
 
