@@ -87,8 +87,8 @@ run-to-run variation. Fixed cost of nine servers' tool definitions:
 
 [Kitsune main `5c0771a`](docs/results/2026-12-03-kitsune-main-5c0771a-claude.md) (2026-12-03, Kitsune arm only,
 `claude`), after kitsune#698, #699 and #701: 11/13. The new failure, `wap-230`, came from the agent's answer (a
-trailing period in the subject). The first request is about 1,100 tokens smaller, but 107 calls vs 96 left input level
-(1,163k vs 1,158k).
+trailing period in the subject) and did not recur: 3/3 in three repeats, as for `71e7cd0`. The first request is about
+1,100 tokens smaller, but 107 calls vs 96 left input level (1,163k vs 1,158k).
 
 ### Local fixtures (retired)
 

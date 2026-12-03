@@ -9,7 +9,8 @@ It ran on the 13-task set with the `claude` subscription harness and passed **11
 
 - **Passes:** one fewer. `wap-077` failed as before (flight number left out of the answer). `wap-230` failed for the
   first time: the agent typed the task's sentence-final period into a subject the task gave "exactly". It noticed the
-  period and kept it. No tool error caused either failure.
+  period and kept it. No tool error caused either failure. In [three repeats](#wap-230-repeats) of `wap-230` per
+  version, both passed 3/3 and no agent typed the period.
 - **Fixed cost is lower; total input is not.** Each attempt's first request was about 1,100 tokens smaller
   (5,040 vs 6,144 on average). Input per request fell by 928 tokens. Main made 11 more calls (107 vs 96), so total input
   ended level: 1,163k vs 1,158k. On the 11 tasks both versions passed: 955k vs 956k.
@@ -72,11 +73,38 @@ Main used fewer calls on 4 tasks, the same on 3 and more on 6. The run-to-run sp
   Every earlier `wap-230` attempt on record passed, and none of them typed the period: 13 attempts, from five
   Kitsune-only runs and four arms in each of the two 2026-12-02 cohorts.
 
+## wap-230 repeats
+
+To check whether the `wap-230` failure recurs, the cell was run three more times for each version, alternating
+(`5c0771a`, `71e7cd0`, `5c0771a`, …), from 13:17 to 13:24 KST the same day. Each was one
+`python3 benchmark.py --execute --harness claude --arm kitsune --task wap-230` run with `BENCH_KITSUNE_CHECKOUT` on a
+fresh detached worktree at that commit. The setup was the same as below: runner `ac3a92c`, Claude Code 2.1.334, the same
+Codespace started again, egress blocked (checked from two containers), SSH `-L` forwarding, sites reset per attempt.
+
+| Repeat | Kitsune | Result | Calls | Tool errors | Requests | Input | Agent s |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | main `5c0771a` | pass | 14 | 1 | 15 | 137k | 43.3 |
+| 1 | `71e7cd0` | pass | 14 | 4 | 15 | 172k | 44.0 |
+| 2 | main `5c0771a` | pass | 11 | 1 | 12 | 108k | 39.5 |
+| 2 | `71e7cd0` | pass | 9 | 0 | 10 | 98k | 35.9 |
+| 3 | main `5c0771a` | pass | 10 | 1 | 11 | 89k | 40.3 |
+| 3 | `71e7cd0` | pass | 12 | 0 | 13 | 130k | 33.7 |
+
+- **3/3 for both versions.** Every attempt typed the subject as `Benchmark task: follow up on lower-value Nimbus deal`,
+  without the period, and `backend_state` matched. All six recorded `apiKeySource: none`.
+- On the `claude` harness, `wap-230` on main is now 3/4 and on `71e7cd0` 4/4 (counting 2026-12-02). The single
+  failure is one trailing period in 20 `wap-230` attempts on record.
+- Main's one tool error per attempt is the same `snapshot(target="role=dialog")` before the form appeared as in the
+  failed attempt. `71e7cd0`'s four errors in repeat 1 were a `not_found`, two `browser_take_screenshot` calls on the
+  read-only user tab and a `browser_tabs select` with `tab_id`; it passed anyway.
+- Calls and input: 35 calls and 333k for main, 35 calls and 401k for `71e7cd0`.
+- Transcripts are in `runs/wap230-rep-<commit>-<n>/` and are not published.
+
 ## Issue checks on WebArena-Pro
 
 | Issue | Acceptance item that concerns WebArena-Pro | Result | Verdict |
 | --- | --- | --- | --- |
-| #698 | The Kitsune arm shows no drop in passes | 11/13 vs 12/13. The lost pass is `wap-230`, on the subject's trailing period (above) | Not met as measured. The drop is in the agent's reading, not a tool error; one repeat cannot tell whether it recurs |
+| #698 | The Kitsune arm shows no drop in passes | 11/13 vs 12/13. The lost pass is `wap-230`, on the subject's trailing period (above). Repeated three times per version: 3/3 vs 3/3 | Met. The one lost pass did not recur and came from the agent's reading of the task, not a tool error. Three repeats cannot rule out a rare failure on either version |
 | #699 | Snapshot size on the WebArena-Pro tasks is reported before and after | Below | Reported |
 | #701 | No first-script snapshot after `browser_tabs new` (stated for the local fixtures) | Main made no `browser_tabs` call; every attempt opened its page with `browser.new_tab()`. On `71e7cd0`, 2 of 13 attempts used `browser_tabs new` (`wap-239`, `wap-233`); neither first script was a snapshot | Met here too; the `new` action is no longer listed |
 
@@ -136,8 +164,8 @@ The local-fixture results for these issues are in
 
 ## Limits
 
-- One repeat per cell. The pass difference is one task. The call and input differences per task are within the
-  variation seen between earlier runs.
+- One repeat per cell, except `wap-230` (four per version, counting the 2026-12-02 baseline). The call and input
+  differences per task are within the variation seen between earlier runs.
 - The baseline ran a day earlier, as one arm of a four-arm run with a different arm order. This run had the Kitsune arm
   only.
 - The snapshot sizes come from what the agents printed, not from a fixed set of pages.
