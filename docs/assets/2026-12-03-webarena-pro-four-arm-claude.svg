@@ -49,7 +49,7 @@
   <path fill="#09272a" d="M12.2 22.7c-.5-.5 0-1.3.7-1.1l5.4 1.6c.7.2.9 1.1.3 1.5l-1.3 1c-.4.3-.9.3-1.3 0Z M35.8 22.7c.5-.5 0-1.3-.7-1.1l-5.4 1.6c-.7.2-.9 1.1-.3 1.5l1.3 1c.4.3.9.3 1.3 0Z M21.1 31.1q2.9-1.2 5.8 0a1.1 1.1 0 0 1 .4 1.8l-2.4 2.4a1.3 1.3 0 0 1-1.8 0l-2.4-2.4a1.1 1.1 0 0 1 .4-1.8Z"/>
 </g>
 <text x="104" y="339.0" fill="#ffbb73" font-size="20" font-weight="700">Kitsune</text>
-<text x="104" y="359.0" fill="#a5bdb0" font-size="13">2 tools · extension</text>
+<text x="104" y="359.0" fill="#a5bdb0" font-size="13">Python scripts · extension</text>
 <rect x="324" y="332" width="64" height="20" rx="10" fill="#173b36" stroke="#46635a"/>
 <text x="356" y="347" fill="#fff0d6" font-size="14" font-weight="700" text-anchor="middle">12/13</text>
 <rect x="520" y="332" width="49.7" height="20" rx="4" fill="url(#fox)"/>
@@ -67,7 +67,7 @@
   </g>
 </g>
 <text x="104" y="423.0" fill="#fff0d6" font-size="20" font-weight="700">dh1011/firefox-mcp</text>
-<text x="104" y="443.0" fill="#a5bdb0" font-size="13">1 tool · extension</text>
+<text x="104" y="443.0" fill="#a5bdb0" font-size="13">Command language · extension</text>
 <rect x="324" y="416" width="64" height="20" rx="10" fill="#173b36" stroke="#46635a"/>
 <text x="356" y="431" fill="#fff0d6" font-size="14" font-weight="700" text-anchor="middle">13/13</text>
 <rect x="520" y="416" width="47.3" height="20" rx="4" fill="#c6dcb0"/>
@@ -113,7 +113,7 @@
 </g>
 <text x="104" y="707" fill="#fff0d6" font-size="15"><tspan font-weight="700">Pass rate did not separate the tools:</tspan> every miss was wap-077, where all four found the same flight.</text>
 <text x="104" y="729" fill="#d3ded0" font-size="14">dh1011 and Playwright MCP passed it by naming the flight number; Kitsune and mozilla left it out.</text>
-<text x="48" y="776" fill="#bfd1c3" font-size="14">Means per attempt; input includes cache. A tool call is one MCP call; one Kitsune Python call can batch several actions.</text>
+<text x="48" y="776" fill="#bfd1c3" font-size="14">Means per attempt; input includes cache. A tool call is one MCP call; a Kitsune script or a dh1011 command list can batch several actions.</text>
 <text x="48" y="798" fill="#bfd1c3" font-size="14">One repeat per task. All four ran headless Firefox on throwaway profiles. Kitsune main 571ca21 (0.9.0 code). 2026-12-03.</text>
 </g>
 </svg>

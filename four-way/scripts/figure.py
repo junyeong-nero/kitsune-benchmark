@@ -28,8 +28,8 @@ BAR_H = 20
 AXIS_Y = ROW_TOP + 4 * ROW_H
 
 ARMS = [  # key, name, mode, color
-    ('kitsune', 'Kitsune', '2 tools · extension', 'url(#fox)'),
-    ('dh1011', 'dh1011/firefox-mcp', '1 tool · extension', '#c6dcb0'),
+    ('kitsune', 'Kitsune', 'Python scripts · extension', 'url(#fox)'),
+    ('dh1011', 'dh1011/firefox-mcp', 'Command language · extension', '#c6dcb0'),
     ('playwright', 'Playwright MCP', '25 tools · Playwright', '#e7d9bd'),
     ('mozilla', 'mozilla/firefox-mcp', '37 tools · WebDriver BiDi', '#86b9a8'),
 ]
@@ -47,7 +47,7 @@ FIGURES = {
         'input': (500_000, 100_000), 'calls': (40, 10),
         'finding': ('Pass rate did not separate the tools:', ' every miss was wap-077, where all four found the same flight.',
                     'dh1011 and Playwright MCP passed it by naming the flight number; Kitsune and mozilla left it out.'),
-        'notes': ['Means per attempt; input includes cache. A tool call is one MCP call; one Kitsune Python call can batch several actions.',
+        'notes': ['Means per attempt; input includes cache. A tool call is one MCP call; a Kitsune script or a dh1011 command list can batch several actions.',
                   'One repeat per task. All four ran headless Firefox on throwaway profiles. Kitsune main 571ca21 (0.9.0 code). 2026-12-03.'],
     },
 }
