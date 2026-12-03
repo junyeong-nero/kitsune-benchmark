@@ -103,6 +103,10 @@ Kitsune `c957c5f`):
 No Windows-specific bug: every Kitsune bridge command succeeded and no browser or bridge process outlived its attempt.
 The fixtures are near the ceiling for this model, so this is a compatibility check, not a tool ranking.
 
+[Kitsune main `5c0771a` vs `71e7cd0`](docs/results/2026-12-03-kitsune-local-claude-subscription.md) (2026-12-03, one-off
+check at `9bc786b`, Kitsune arm only, `claude`): both 12/12; main used 19% less input (285k vs 351k) and 39 calls vs 41,
+mostly from the smaller fixed cost (kitsune#698).
+
 ## Docs
 
 - [Running guide](docs/running.md)
