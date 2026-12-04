@@ -29,11 +29,13 @@ On Windows or Linux the default plan has the four portable arms: **160 attempts*
   - All 85 single-site pool tasks prepare and grade, and none passes with no action (negative control).
   - Playwright MCP, Kitsune, `mozilla` and `dh1011` start signed in on each of the ten sites the first set did not
     use.
-- **Not checked:**
-  - **No agent has run the twelve new tasks.** The first run is the next Kitsune release check.
-  - The Aside and EgoLite sign-in for the ten new sites is written but has not been run.
+- **First run:** [2026-12-04, six arms](results/2026-12-04-webarena-pro-six-arm-claude.md). Nine tasks passed on every
+  arm, seven on none, and four split; only `wap-204` (Penpot) separated tools.
 - **Expect some failures that are not about the browser tool.** Both acidwave tasks need the content of songs. The
   mattermost task starts as an admin who is in no team (upstream's design).
+- **Aside and EgoLite share one profile across all 18 sites, and cookies belong to the host, not the port.** Other
+  sites' cookies can break a site: Penpot rejects more than 32, and an HttpOnly `session` cookie stops Aside signing in
+  to Peppermint. Clear the app profile's `localhost` cookies before a run.
 - Reports before 2026-12-03 use the 26 (or, on 2026-12-02, 13 of them).
 
 | Harness | Billing | Order |
