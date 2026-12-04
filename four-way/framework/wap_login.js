@@ -57,15 +57,16 @@ const FLOWS = {
     await page.locator('input[name="password"]').fill(CRED.password);
     await page.locator('input[name="password"]').press('Enter');
   }, () => page.evaluate(() => localStorage.getItem('acidwave_current_user') !== null)],
-  mydrive: [`${BASE}/login`, () => page.locator('input[type="email"], input[name="email"]'), async () => {
-    await page.locator('input[type="email"], input[name="email"]').first().fill(CRED.username);
-    await page.locator('input[type="password"], input[name="password"]').first().fill(CRED.password);
-    await page.getByRole('button', { name: /Log in|Sign in/ }).first().click();
+  mydrive: [`${BASE}/login`, () => page.locator('input[autocomplete="email"]'), async () => {
+    await page.locator('input[autocomplete="email"]').first().fill(CRED.username);
+    await page.locator('input[type="password"]').first().fill(CRED.password);
+    await page.getByRole('button', { name: /Log in|Sign in/ }).first().click();  // the button has no type attribute
   }, async () => (await path()).startsWith('/drive')],
   'erp-next': [`${BASE}/login?redirect-to=/app/home`, () => page.locator('input[name="usr"], #login_email'), async () => {
     await page.locator('input[name="usr"], #login_email').first().fill(CRED.username);
     await page.locator('input[name="pwd"], #login_password').first().fill(CRED.password);
-    await page.getByRole('button', { name: 'Login' }).first().click();
+    // By selector: the app profile's language translates the button ("Login" is "로그인" in a Korean profile).
+    await page.locator('.btn-login, button[type="submit"]').first().click();
   }, async () => (await path()).startsWith('/app')],
   firefly: [`${BASE}/login`, () => page.locator('input[name="email"]'), async () => {
     await page.locator('input[name="email"]').fill(CRED.username);
@@ -92,20 +93,45 @@ const FLOWS = {
     await page.locator('input[type="password"]').fill(CRED.password);
     await page.getByRole('button', { name: 'Enter workspace' }).click();
   }, async () => (await path()).startsWith('/app')],
-  nextcloud: [`${BASE}/login`, () => page.getByLabel('Account name or email'), async () => {
-    await page.getByLabel('Account name or email').fill(CRED.username);
-    await page.getByLabel('Password', { exact: true }).fill(CRED.password);
-    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  nextcloud: [`${BASE}/login`, () => page.locator('input[name="user"]'), async () => {
+    await page.locator('input[name="user"]').fill(CRED.username);
+    await page.locator('input[name="password"]').fill(CRED.password);
+    await page.locator('button[type="submit"]').first().click();
   }, async () => (await path()).startsWith('/apps/')],
-  peppermint: [`${BASE}/auth/login`, () => page.getByLabel('Email address'), async () => {
-    await page.getByLabel('Email address').fill(CRED.username);
-    await page.getByLabel('Password').fill(CRED.password);
-    await page.getByRole('button', { name: 'Sign In' }).click();
+  peppermint: [`${BASE}/auth/login`, () => page.locator('input[type="email"]'), async () => {
+    await page.locator('input[type="email"]').fill(CRED.username);
+    await page.locator('input[type="password"]').fill(CRED.password);
+    await page.locator('button[type="submit"]').first().click();
   }, async () => (await path()) !== '/auth/login'],
 };
 const [loginUrl, field, submit, loggedIn] = FLOWS[SITE];
+if (SITE === 'penpot') {
+  // Cookies are per host, not per port, so the app profile sends every benchmark site's cookies to each site. Penpot
+  // answers 500 past 32 cookies ("UT000046"). Expire the ones a page can see; HttpOnly ones stay.
+  await page.goto(BASE);
+  await wait(1000);
+  await page.evaluate(() => {
+    for (const c of document.cookie.split(';')) {
+      const name = c.split('=')[0].trim();
+      if (name) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+    }
+    location.reload();  // the login URL below differs only in its hash, which would keep the error page
+  });
+  await wait(3000);
+}
 await page.goto(loginUrl);
 await wait(1000);
-if ((await field().count()) > 0) await submit();
-await until(loggedIn);
+if (SITE === 'mattermost' && (await path()).startsWith('/landing')) {  // "view in the desktop app or the browser"
+  await page.getByText('View in Browser').first().click();
+  await until(async () => (await page.locator('#input_loginId').count()) > 0);
+}
+// Up to three rounds: the app profile can hold a session from an earlier attempt that the site reset made invalid.
+// The page then looks signed in for a moment and only afterwards redirects to its login form.
+for (let round = 0; ; round++) {
+  if ((await field().count()) > 0) await submit();
+  await until(loggedIn);
+  await wait(2500);
+  if ((await field().count()) === 0 && (await loggedIn())) break;
+  if (round === 2) throw new Error(`login did not hold for ${SITE}`);
+}
 console.log(`LOGIN_OK ${SITE} ${await page.url()}`);

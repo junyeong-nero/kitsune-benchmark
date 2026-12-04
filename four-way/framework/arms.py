@@ -196,6 +196,14 @@ def surface(arm, settings, folder, url, mode='isolated', login=None):
                 cookies = [{k: c[k] for k in ('name', 'value', 'domain', 'path', 'httpOnly', 'secure')}
                            | ({'sameSite': c['sameSite']} if c.get('sameSite') != 'None' or c.get('secure') else {})
                            | ({'expires': c['expires']} if c.get('expires', -1) > 0 else {}) for _, c in _cookies(login)]
+                if 'penpot' in login['states']:
+                    # Cookies are per host, not per port, so the app profile sends every benchmark site's cookies to
+                    # each site, and Penpot answers 500 past 32 cookies ("UT000046"). Expire the ones a page can see
+                    # (EgoLite does not allow reading cookies over CDP, so HttpOnly ones stay).
+                    expire = ('for (const c of document.cookie.split(";")) { const n = c.split("=")[0].trim(); '
+                              'if (n) document.cookie = n + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/"; }')
+                    vendor(settings, page + f'await p.goto({json.dumps(login["urls"]["penpot"])});\n'
+                           f'await p.cdp("Runtime.evaluate", {{expression: {json.dumps(expire)}}})')
                 out = vendor(settings, page + f'for (const c of {json.dumps(cookies)}) {{ const r = await p.cdp("Network.setCookie", c); '
                              'if (!r.success) console.log("COOKIE_REJECTED " + c.name); }')
                 if 'COOKIE_REJECTED' in out:
