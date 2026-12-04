@@ -12,8 +12,8 @@ sites actually received, not the agent's reply.
 | **Hosts** | Agent host: macOS, Windows or Linux. Site host: Linux with Docker |
 
 Attempts run serially and the starting arm rotates by task. Codex is not in the matrix. The separate local fixture
-track (12 loopback pages) was retired on 2026-12-02: every capable tool passed all of it. The results below use the
-earlier 26-task set or 13 tasks of it, which stopped separating tools ([why](docs/running.md)).
+track (12 loopback pages) was retired on 2026-12-02: every capable tool passed all of it. Results before 2026-12-04
+use the earlier 26-task set or 13 tasks of it, which stopped separating tools ([why](docs/running.md)).
 
 ## How to run
 
@@ -32,7 +32,37 @@ Offline tests: `python3 -m unittest discover -s tests -v`.
 
 ## Results
 
-### Four Firefox MCP servers, WebArena-Pro (latest)
+### Six arms, 20 tasks on 18 sites (latest)
+
+[2026-12-04](docs/results/2026-12-04-webarena-pro-six-arm-claude.md), the first run of the 20-task set, `claude`
+subscription, 120 attempts. Kitsune is `1104bad`, the 0.9.0 release.
+
+[![WebArena-Pro, 20 tasks on 18 sites, 2026-12-04. MCP servers: Kitsune 11/20, 209k input and 13.4 calls per attempt; Playwright MCP 10/20, 649k, 37.3; mozilla/firefox-mcp 11/20, 1,421k, 76.4. Agentic browsers, the same run: Aside 9/19, 319k, 14.9; EgoLite 12/20, 532k, 17.8.](docs/assets/2026-12-04-webarena-pro-grouped.svg)](docs/results/2026-12-04-webarena-pro-six-arm-claude.md)
+
+The figure's input and calls leave out `wap-247` for every arm, because four arms timed out on it and a timeout has
+no usage receipt. `dh1011/firefox-mcp` is in the table below and in the report, not in the figure.
+
+| Tool | Passed | Mean calls | Input, the 9 tasks every arm passed |
+| --- | ---: | ---: | ---: |
+| EgoLite 0.6.4 | 12/20 | 17.9 | 4,368k |
+| Kitsune MCP `1104bad` | 11/20 | 13.7 | 1,427k |
+| `mozilla/firefox-mcp` `a8e26ab` | 11/20 | 74.4 | 15,880k |
+| `dh1011/firefox-mcp` `64212a5` | 10/20 | 17.5 | 2,218k |
+| Playwright MCP 0.0.83 | 10/20 | 36.5 | 6,800k |
+| Aside 1.26 | 9/19 | 14.6 | 2,678k |
+
+- **Pass rate does not rank the tools.** Nine tasks passed on every arm and seven on none, so 16 of 20 gave the same
+  result everywhere.
+- **One task separated tools: `wap-204`, drawing on Penpot's canvas.** mozilla and EgoLite passed it; Playwright MCP
+  and Aside reached 0.67. Kitsune and dh1011 scored 0, because Penpot rejects their synthetic pointer events.
+- **Two other splits were not about the tool.** On `wap-079` all six chose the same flight and only Kitsune's answer
+  passed; on `wap-193` all six built the two tables and only EgoLite's kind was accepted.
+- **Cost separates them.** On the nine common passes Kitsune used 64% of dh1011's input, 53% of Aside's, 33% of
+  EgoLite's, 21% of Playwright MCP's and 9% of mozilla's. One repeat: the Kitsune–dh1011 order is provisional.
+- **Aside and EgoLite ran under different conditions**: their own Chromium apps, one existing profile shared by all 18
+  sites, and a Korean UI on two sites. One Aside cell is excluded because the harness could not sign it in.
+
+### Four Firefox MCP servers, 13 tasks (history)
 
 [2026-12-03](docs/results/2026-12-03-webarena-pro-four-arm-claude.md), 13 tasks, `claude` subscription, 52 attempts.
 Kitsune is main `571ca21`, the 0.9.0 release code. Aside and EgoLite were not in this run.

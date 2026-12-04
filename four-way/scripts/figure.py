@@ -4,7 +4,8 @@ Restored from the generator of docs/assets/2026-11-19-four-way.svg and 2026-11-2
 in 494b049). docs/assets/2026-12-03-webarena-pro-four-arm-claude.svg came from this script at bb453a1. A figure shows
 groups of rows, each from one report's CSV and one harness, restricted to the tasks of the first group's CSV. Every
 position comes from the grid constants below, so columns, rows and bars stay aligned. FIGURES holds each figure's
-groups, text and axis ranges.
+groups, text and axis ranges. A figure may leave cells out: `excluded` drops (arm, task) cells that were not graded,
+and `cost_exclude` keeps tasks out of the input and call means of every arm (a timeout has no usage receipt).
 
 Usage: python3 four-way/scripts/figure.py docs/assets/<figure>.svg --figure <figure>
 """
@@ -62,6 +63,28 @@ FIGURES = {
                   'Kitsune 4e6d6fb also ran these 13 tasks on 2026-11-20: 13/13, with 100k input and 8.2 calls per attempt.',
                   'The 13 come from earlier runs: 12 tasks every arm there always passed, plus wap-077. They compare cost, not success. No LLM judge: not comparable to the paper.'],
     },
+    '2026-12-04-webarena-pro-grouped': {
+        'title': 'WebArena-Pro, 20 tasks on 18 sites: Kitsune, Playwright MCP, mozilla/firefox-mcp, Aside and EgoLite (2026-12-04)',
+        'groups': [
+            ('2026-12-04-webarena-pro-six-arm-claude.csv', 'claude', ['kitsune', 'playwright', 'mozilla'],
+             'MCP SERVERS', 'headless Firefox, a new profile per attempt'),
+            ('2026-12-04-webarena-pro-six-arm-claude.csv', 'claude', ['aside', 'egolite'],
+             'AGENTIC BROWSERS', 'the same run · their own apps on an existing profile'),
+        ],
+        'excluded': {('aside', 'wap-227')}, 'cost_exclude': {'wap-247'},
+        'tag': 'KITSUNE BENCHMARK / WEBARENA-PRO',
+        'headline': '9 to 12 of 20 passed. Up to 6.8× on input.',
+        'subtitle': '20 WebArena-Pro tasks on 18 sites · one run, 2026-12-04 · graded by backend state and answers',
+        'legend': 'Claude Code · claude-opus-5-5 · subscription',
+        'input': (1_500_000, 500_000), 'calls': (80, 20),
+        'finding': ('Pass rate did not rank the tools:', ' 16 of the 20 tasks gave the same result on every tool.',
+                    'One task separated them, drawing on Penpot\'s canvas: mozilla and EgoLite passed it, and Kitsune scored 0 (its pointer events are synthetic).'),
+        'notes': ['Means per attempt; input includes cache. A call is one Claude Code tool call: one MCP call or one Aside/EgoLite CLI command running a',
+                  'JavaScript snippet. A Kitsune script or a CLI command can batch actions. One repeat per task. Kitsune 1104bad (0.9.0).',
+                  'Input and calls leave out wap-247 for every tool: four tools timed out on it, and a timeout has no usage receipt.',
+                  'Aside is 9 of 19: the harness could not sign it in for one task. Aside and EgoLite ran on a shared profile with a Korean UI on two sites.',
+                  'The 20 are a sample by site, drawn without any tool\'s results. No LLM judge: not comparable to the paper.'],
+    },
 }
 
 
@@ -83,15 +106,19 @@ def header(x, y, icon_name, label):
         f'<text x="{x + 30}" y="{y}" fill="{MUTED}" font-size="13" font-weight="700" letter-spacing="1.2">{label}</text>'
 
 
-def summarize(rows, harness, tasks=None):
+def summarize(rows, harness, tasks=None, excluded=(), cost_exclude=()):
     """Per arm: attempts, passes and per-attempt means of input tokens and tool calls, over tasks if given."""
     groups = defaultdict(list)
     for r in rows:
-        if r['harness'] == harness and (tasks is None or r['task'] in tasks):
+        if r['harness'] == harness and (tasks is None or r['task'] in tasks) and (r['arm'], r['task']) not in excluded:
             groups[r['arm']].append(r)
-    return {arm: {'attempts': len(g), 'pass': sum(r['status'] == 'pass' for r in g),
-                  'mean_input_tokens': sum(int(r['input']) for r in g) / len(g),
-                  'mean_tool_calls': sum(int(r['tool_calls']) for r in g) / len(g)} for arm, g in groups.items()}
+    out = {}
+    for arm, g in groups.items():
+        cost = [r for r in g if r['task'] not in cost_exclude]
+        out[arm] = {'attempts': len(g), 'pass': sum(r['status'] == 'pass' for r in g),
+                    'mean_input_tokens': sum(int(r['input']) for r in cost) / len(cost),
+                    'mean_tool_calls': sum(int(r['tool_calls']) for r in cost) / len(cost)}
+    return out
 
 
 def load(spec):
@@ -101,8 +128,9 @@ def load(spec):
         with (RESULTS / name).open(newline='') as f:
             rows = [r for r in csv.DictReader(f) if r['harness'] == harness]
         tasks = tasks or {r['task'] for r in rows}
-        s = summarize(rows, harness, tasks)
-        if any(s[arm]['attempts'] != len(tasks) for arm in arms):
+        excluded = spec.get('excluded', set())
+        s = summarize(rows, harness, tasks, excluded, spec.get('cost_exclude', set()))
+        if any(s[arm]['attempts'] != len(tasks) - sum(a == arm for a, _ in excluded) for arm in arms):
             raise ValueError(f'{name}: an arm lacks one attempt per task')
         summaries.append({arm: s[arm] for arm in arms})
     return summaries
