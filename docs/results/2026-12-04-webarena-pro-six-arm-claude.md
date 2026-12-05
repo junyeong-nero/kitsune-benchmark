@@ -4,6 +4,10 @@
 [20-task set](../running.md) sampled over 18 sites, with all six arms: Kitsune (`1104bad`, the 0.9.0 release),
 `dh1011/firefox-mcp`, Playwright MCP, `mozilla/firefox-mcp`, Aside and EgoLite, under Claude Code (`claude-opus-5-5`).
 
+![WebArena-Pro, 20 tasks on 18 sites, 120 attempts, Claude Code. Passed: Kitsune 11/20, Playwright MCP 10/20, mozilla/firefox-mcp 11/20, Aside 9/19, EgoLite 12/20. Mean input tokens per attempt without wap-247: Kitsune 209k, Playwright MCP 649k, mozilla 1,421k, Aside 319k, EgoLite 532k.](../assets/2026-12-04-webarena-pro-grouped.svg)
+
+The figure leaves out `dh1011/firefox-mcp` (in the tables below) and, for input and calls, `wap-247`.
+
 **Outcome.**
 
 - **Passes are between 9 and 12 of 20 and do not rank the tools.** Nine tasks passed on every arm and seven on none.
