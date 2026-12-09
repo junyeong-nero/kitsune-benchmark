@@ -166,3 +166,26 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual((killed['tokens'], killed['usage_source']), (dict(input=334,cached_input=200,output=None), 'partial_stream'))
         self.assertEqual((killed['cost_usd'], killed['completed'], killed['tool_calls']), (None, False, 1))
         self.assertIsNone(summarize('claude', lines([init]))['usage_source'])
+
+    def test_summary_counts_timeouts_and_partial_usage(self):
+        import subprocess, sys
+        row = dict(harness='claude', model='m', split='test', arm='kitsune', score=0.0, tool_calls=1, tool_errors=[], error=None)
+        rows = [dict(row, task='a', status='pass', agent_seconds=10, tokens=dict(input=100, cached_input=50, output=5), usage_source='result'),
+                dict(row, task='b', status='fail', agent_seconds=20, tokens=dict(input=200, cached_input=50, output=5)),
+                dict(row, task='c', status='error', error='timeout', agent_seconds=600,
+                     tokens=dict(input=1000, cached_input=900, output=None), usage_source='partial_stream'),
+                dict(row, task='d', status='error', error='agent_exit_1', agent_seconds=30, tokens=None)]
+        line = "claude kitsune {'pass': 1, 'fail': 1, 'timeout': 1, 'error': 1} timeouts: 1 input: %d usage receipts: %d median seconds: 25.0\n"
+        summary = lambda *args: subprocess.run([sys.executable, str(bench.ROOT.parent/'summary.py'), *map(str, args)],
+                                               check=True, capture_output=True, text=True).stdout
+        with tempfile.TemporaryDirectory() as tmp:
+            results, exported, old = Path(tmp)/'results.jsonl', Path(tmp)/'metrics.csv', Path(tmp)/'old.csv'
+            results.write_text(''.join(json.dumps(r) + '\n' for r in rows))
+            self.assertEqual(summary(results, '--csv', exported), line % (300, 2))
+            self.assertEqual(summary(exported), line % (300, 2))
+            self.assertEqual(summary(results, '--include-partial-usage'), line % (1300, 3))
+            self.assertEqual(summary(exported, '--include-partial-usage'), line % (1300, 3))
+            with exported.open() as f: old_rows = list(csv.DictReader(f))
+            with old.open('w', newline='') as f:  # a CSV exported before the error and usage_source columns
+                writer = csv.DictWriter(f, fieldnames=list(old_rows[0])[:13], extrasaction='ignore'); writer.writeheader(); writer.writerows(old_rows)
+            self.assertEqual(summary(old), "claude kitsune {'pass': 1, 'fail': 1, 'error': 2} timeouts: 0 input: 1300 usage receipts: 3 median seconds: 25.0\n")
