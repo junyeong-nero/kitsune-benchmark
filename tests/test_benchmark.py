@@ -149,3 +149,20 @@ class BenchmarkTests(unittest.TestCase):
         x = {'type':'turn.completed','usage':{'input_tokens':40,'cached_input_tokens':10,'output_tokens':5}}
         self.assertEqual(summarize('claude',json.dumps(c))['tokens'],dict(input=12,cached_input=5,output=6))
         self.assertEqual(summarize('codex',json.dumps(x))['tokens'],dict(input=40,cached_input=10,output=5))
+
+    def test_claude_usage_from_assistant_events_without_result(self):
+        # Synthetic stream-json: an event per content block repeats its request's usage, with a streaming output count.
+        usage = lambda creation, read, out: {'input_tokens':2,'cache_creation_input_tokens':creation,'cache_read_input_tokens':read,'output_tokens':out}
+        step = lambda mid, u, *blocks: [{'type':'assistant','message':{'id':mid,'usage':u,'content':[b]}} for b in blocks]
+        init = {'type':'system','subtype':'init','apiKeySource':'none'}
+        stream = [init, *step('msg_a', usage(100,50,4), {'type':'thinking'}, {'type':'tool_use','id':'t1','name':'browse'}),
+                  {'type':'user','message':{'content':[{'type':'tool_result','tool_use_id':'t1'}]}},
+                  *step('msg_b', usage(30,150,8), {'type':'text','text':'FINAL ANSWER: Denver'})]
+        result = {'type':'result','subtype':'success','is_error':False,'total_cost_usd':0.1,'usage':usage(130,200,900)}
+        result['usage']['input_tokens'] = 4
+        lines = lambda events: '\n'.join(map(json.dumps, events))
+        done, killed = summarize('claude', lines(stream + [result])), summarize('claude', lines(stream) + '\n# stderr\nkilled')
+        self.assertEqual((done['tokens'], done['usage_source']), (dict(input=334,cached_input=200,output=900), 'result'))
+        self.assertEqual((killed['tokens'], killed['usage_source']), (dict(input=334,cached_input=200,output=None), 'partial_stream'))
+        self.assertEqual((killed['cost_usd'], killed['completed'], killed['tool_calls']), (None, False, 1))
+        self.assertIsNone(summarize('claude', lines([init]))['usage_source'])
