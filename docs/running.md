@@ -188,6 +188,8 @@ python3 benchmark.py --execute --harness claude                           # step
 
 - Every attempt recreates its sites from seed and signs the assigned browser in **before** the timer starts.
 - Core grades the final server state and/or the `FINAL ANSWER:` value. No credit comes from agent claims or a trajectory judge.
+- A failed rubric node's `cause` names the backend or answer check that failed it. An `llm_judge configuration_error`
+  in the `reason` of older results is expected, not a setup problem: no judge is configured, and it could not award credit.
 - `agent_seconds` excludes setup and grading.
 - `input` includes cache reads; `cached_input` is a subset of it, not additional tokens.
 - A tool call is not a click: CLI scripts and Kitsune Python calls can batch several operations.
