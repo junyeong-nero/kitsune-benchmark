@@ -23,7 +23,7 @@ claude,claude-opus-5-5,test,wap-057,playwright,pass,1.0,48.517,25,7,496918,47057
 claude,claude-opus-5-5,test,wap-057,mozilla,pass,1.0,35.855,23,1,137737,125593,2032
 claude,claude-opus-5-5,test,wap-057,egolite,pass,1.0,25.979,3,0,69693,51458,1000
 claude,claude-opus-5-5,test,wap-057,aside,pass,1.0,31.323,3,0,48333,36232,1039
-claude,claude-opus-5-5,dev,wap-079,kitsune,pass,1.0,50.817,15,2,170516,155467,2419
+claude,claude-opus-5-5,dev,wap-079,kitsune,fail,0.0,50.817,15,2,170516,155467,2419
 claude,claude-opus-5-5,dev,wap-079,dh1011,fail,0.0,48.793,14,3,169832,153920,1914
 claude,claude-opus-5-5,dev,wap-079,playwright,fail,0.0,44.865,32,2,394256,358849,2804
 claude,claude-opus-5-5,dev,wap-079,mozilla,fail,0.0,59.524,42,4,519853,498358,3781

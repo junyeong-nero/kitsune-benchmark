@@ -37,7 +37,7 @@ Offline tests: `python3 -m unittest discover -s tests -v`.
 [2026-12-04](docs/results/2026-12-04-webarena-pro-six-arm-claude.md), the first run of the 20-task set, `claude`
 subscription, 120 attempts. Kitsune is `1104bad`, the 0.9.0 release.
 
-[![WebArena-Pro, 20 tasks on 18 sites, 2026-12-04. MCP servers: Kitsune 11/20, 209k input and 13.4 calls per attempt; Playwright MCP 10/20, 649k, 37.3; mozilla/firefox-mcp 11/20, 1,421k, 76.4. Agentic browsers, the same run: Aside 9/19, 319k, 14.9; EgoLite 12/20, 532k, 17.8.](docs/assets/2026-12-04-webarena-pro-grouped.svg)](docs/results/2026-12-04-webarena-pro-six-arm-claude.md)
+[![WebArena-Pro, 20 tasks on 18 sites, 2026-12-04. MCP servers: Kitsune 10/20, 209k input and 13.4 calls per attempt; Playwright MCP 10/20, 649k, 37.3; mozilla/firefox-mcp 11/20, 1,421k, 76.4. Agentic browsers, the same run: Aside 9/19, 319k, 14.9; EgoLite 12/20, 532k, 17.8.](docs/assets/2026-12-04-webarena-pro-grouped.svg)](docs/results/2026-12-04-webarena-pro-six-arm-claude.md)
 
 The figure's input and calls leave out `wap-247` for every arm, because four arms timed out on it and a timeout has
 no usage receipt. `dh1011/firefox-mcp` is in the table below and in the report, not in the figure.
@@ -45,18 +45,23 @@ no usage receipt. `dh1011/firefox-mcp` is in the table below and in the report, 
 | Tool | Passed | Mean calls | Input, the 9 tasks every arm passed |
 | --- | ---: | ---: | ---: |
 | EgoLite 0.6.4 | 12/20 | 17.9 | 4,368k |
-| Kitsune MCP `1104bad` | 11/20 | 13.7 | 1,427k |
 | `mozilla/firefox-mcp` `a8e26ab` | 11/20 | 74.4 | 15,880k |
+| Kitsune MCP `1104bad` | 10/20 | 13.7 | 1,427k |
 | `dh1011/firefox-mcp` `64212a5` | 10/20 | 17.5 | 2,218k |
 | Playwright MCP 0.0.83 | 10/20 | 36.5 | 6,800k |
 | Aside 1.26 | 9/19 | 14.6 | 2,678k |
 
-- **Pass rate does not rank the tools.** Nine tasks passed on every arm and seven on none, so 16 of 20 gave the same
+- **Pass rate does not rank the tools.** Nine tasks passed on every arm and eight on none, so 17 of 20 gave the same
   result everywhere.
 - **One task separated tools: `wap-204`, drawing on Penpot's canvas.** mozilla and EgoLite passed it; Playwright MCP
   and Aside reached 0.67. Kitsune and dh1011 scored 0, because Penpot rejects their synthetic pointer events.
-- **Two other splits were not about the tool.** On `wap-079` all six chose the same flight and only Kitsune's answer
-  passed; on `wap-193` all six built the two tables and only EgoLite's kind was accepted.
+- **One other split was not about the tool:** on `wap-193` all six built the two tables and only EgoLite's kind was
+  accepted. Kitsune's `wap-079` pass, first reported as 11/20, came from a grading defect
+  ([#170](https://github.com/junyeong-nero/kitsune-benchmark/issues/170)); no arm booked the flight.
+- **Three tasks are ambiguous** ([#179](https://github.com/junyeong-nero/kitsune-benchmark/issues/179)): `wap-079`
+  asks to choose a flight but is graded on a booking, and `wap-128` and `wap-171` leave a database or folder choice
+  that flipped between repeats of one Kitsune build. Without them, passes are EgoLite 11/17, mozilla 10/17, Kitsune,
+  dh1011 and Playwright MCP 9/17, Aside 8/16.
 - **Cost separates them.** On the nine common passes Kitsune used 64% of dh1011's input, 53% of Aside's, 33% of
   EgoLite's, 21% of Playwright MCP's and 9% of mozilla's. One repeat: the Kitsune–dh1011 order is provisional.
 - **Aside and EgoLite ran under different conditions**: their own Chromium apps, one existing profile shared by all 18

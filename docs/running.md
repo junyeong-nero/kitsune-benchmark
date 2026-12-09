@@ -30,7 +30,7 @@ On Windows or Linux the default plan has the four portable arms: **160 attempts*
   - Playwright MCP, Kitsune, `mozilla` and `dh1011` start signed in on each of the ten sites the first set did not
     use.
 - **First run:** [2026-12-04, six arms](results/2026-12-04-webarena-pro-six-arm-claude.md). Nine tasks passed on every
-  arm, seven on none, and four split; only `wap-204` (Penpot) separated tools.
+  arm, eight on none, and three split; only `wap-204` (Penpot) separated tools.
 - **Expect some failures that are not about the browser tool.** Both acidwave tasks need the content of songs. The
   mattermost task starts as an admin who is in no team (upstream's design).
 - **Aside and EgoLite share one profile across all 18 sites, and cookies belong to the host, not the port.** Other
