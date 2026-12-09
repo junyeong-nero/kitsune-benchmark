@@ -59,7 +59,7 @@ Within each harness the starting arm rotates by task (Aside → EgoLite → Play
 npm ci && npm run setup:firefox
 # A separate checkout, not the user's running Kitsune installation:
 git clone https://github.com/junyeong-nero/kitsune.git ../kitsune-bench-runtime
-git -C ../kitsune-bench-runtime checkout 4e6d6fb
+git -C ../kitsune-bench-runtime checkout 1104bad  # 0.9.0, the commit of the latest published run (2026-12-04)
 uv sync --locked --directory ../kitsune-bench-runtime
 export BENCH_KITSUNE_CHECKOUT="$(cd ../kitsune-bench-runtime && pwd)"
 
@@ -69,6 +69,9 @@ git clone https://github.com/mozilla/firefox-mcp mozilla_firefox-mcp && (cd mozi
 git clone https://github.com/dh1011/firefox-mcp dh1011_firefox-mcp && (cd dh1011_firefox-mcp && git checkout 64212a5 && npm ci && npm run build)
 ```
 
+- To test another Kitsune build (for example main), check out that commit in the runtime checkout, run
+  `uv sync --locked` there and name the commit in the run directory (`--out runs/<name>-<sha>`). `benchmark.py` prints
+  `ready <sha>` for each Kitsune cell.
 - Before any Kitsune cell runs, `benchmark.py` checks `uv sync --locked --check` on the checkout and stops on a stale
   `.venv`.
 - `mozilla` and `dh1011` run in Playwright's Firefox on a throwaway profile, which the runner starts and signs in over
