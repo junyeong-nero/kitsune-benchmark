@@ -122,6 +122,8 @@ def attempt(cell, task, settings, executable, log):
         log.write_text(stdout + ('\n# stderr\n' + stderr if stderr else ''), encoding='utf-8')
         summary = transcript.summarize(cell['harness'], stdout)
         answer = summary.get('final_answer') or ''
+        with step('ssh_probe'):
+            ssh_probe()  # the host may have gone away during the agent's run
         with step('grade'):
             grade = wap_core('grade', task['task_id'], state, answer)
         graded = 'pass' if grade['success'] else 'fail'

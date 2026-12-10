@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shlex
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,7 @@ from unittest.mock import patch
 
 import benchmark as bench
 from framework import runner as run
+from framework.launch import launch
 from framework.transcript import summarize
 
 
@@ -150,7 +152,8 @@ class BenchmarkTests(unittest.TestCase):
             init = {'type':'system','subtype':'init','apiKeySource':source}
             result = {'type':'result','is_error':False,'subtype':'success','result':'FINAL ANSWER: Denver'}
             return json.dumps(init) + '\n' + json.dumps(result), '', 0, False, 1.0
-        with tempfile.TemporaryDirectory() as tmp, patch.object(run, 'wap_core', core), patch.object(run,'agent',agent):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict('os.environ', ENV), patch.object(run, 'wap_core', core), \
+             patch.object(run,'agent',agent):
             result = run.attempt(cell, task, {'command':'pw','args':[]}, 'claude', Path(tmp)/'log')
         self.assertEqual(events,['prepare','agent','grade'])
         return result
@@ -169,8 +172,8 @@ class BenchmarkTests(unittest.TestCase):
             env = dict(self._fake_ssh(tmp, 'import json\n' + body), BENCH_WAP_CORE='/core/CORE-SECRET')
             argv = ['--task', T0, '--harness', 'claude', '--arm', 'playwright', '--execute', '--out', str(out)]
             with patch.dict('os.environ', env), patch.object(bench, 'binary', side_effect=str), \
-                 patch.object(bench, 'settings', return_value=nullcontext({})), redirect_stdout(io.StringIO()), \
-                 redirect_stderr(io.StringIO()) as err:
+                 patch.object(bench, 'settings', return_value=nullcontext({})), patch.object(bench, 'site_down', return_value=None), \
+                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(bench.main(argv), 2)
             text = (out/'results.jsonl').read_text()
         row = json.loads(text)
@@ -184,17 +187,42 @@ class BenchmarkTests(unittest.TestCase):
 
     def test_infra_detail_classes(self):
         cpe = lambda rc, stderr: subprocess.CalledProcessError(rc, ['ssh'], 'out', stderr)
-        with patch.dict('os.environ', {'BENCH_WAP_SSH': 'ssh host'}):
-            for exc, step, expected in ((cpe(255, 'ssh: connect to host h port 22: Connection refused'), 'grade', 'ssh_unreachable'),
-                                        (cpe(255, ''), 'prepare', 'ssh_unreachable'),
-                                        (cpe(1, b'Traceback ...'), 'prepare', 'unknown'),
-                                        (subprocess.TimeoutExpired(['ssh'], 30, stderr=b''), 'ssh_probe', 'timeout'),
-                                        (ValueError('Missing executable: claude'), 'browser_setup', 'unknown')):
-                exc.step = step
+        refused = 'ConnectionRefusedError: [Errno 61] Connection refused'
+        for ssh, exc, step, expected in (('ssh host', cpe(255, 'ssh: connect to host h port 22: Connection refused'), 'grade', 'ssh_unreachable'),
+                                         ('ssh host', cpe(255, ''), 'preflight', 'ssh_unreachable'),
+                                         ('ssh host', cpe(1, b'HTTP 402: ... billing issue'), 'ssh_probe', 'http_402_billing'),
+                                         ('ssh host', cpe(1, refused), 'prepare', 'unknown'),  # a site, not the host
+                                         ('ssh host', cpe(1, refused), 'sign_in', 'unknown'),
+                                         ('ssh host', cpe(255, ''), 'sign_in', 'unknown'),
+                                         ('', cpe(255, 'HTTP 402'), 'prepare', 'unknown'),  # local Core
+                                         ('ssh host', subprocess.TimeoutExpired(['ssh'], 30, stderr=b''), 'ssh_probe', 'timeout'),
+                                         ('ssh host', ValueError('Missing executable: claude'), 'browser_setup', 'unknown')):
+            exc.step = step
+            with patch.dict('os.environ', {'BENCH_WAP_SSH': ssh}):
                 detail = bench.infra(exc)
-                self.assertEqual((detail['step'], detail['detail']), (step, expected))
+            self.assertEqual((detail['step'], detail['detail']), (step, expected))
         self.assertEqual(bench.infra(subprocess.TimeoutExpired(['x'], 9))['returncode'], 'timeout')
         self.assertEqual(bench.infra(RuntimeError('x')), {'step': None, 'detail': 'unknown'})
+
+    def test_preflight_names_a_site_without_http_response(self):
+        with socket.socket() as s:  # a port nothing listens on
+            s.bind(('127.0.0.1', 0)); closed = f'http://127.0.0.1:{s.getsockname()[1]}'
+        site = bench.TASKS[0]['sites'][0]
+        with launch() as url, tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)/'out'
+            up = url.rsplit('/', 1)[0] + '/missing'  # a 404 still counts as up
+            with patch.object(bench, 'SITE_URLS', {'up': up, 'down': closed}):
+                self.assertIsNone(bench.site_down(['up']))
+                self.assertEqual(bench.site_down(['up', 'down']), 'down')
+            with tempfile.TemporaryDirectory() as fake, patch.dict('os.environ', self._fake_ssh(fake, 'sys.exit(1)\n')), \
+                 patch.object(bench, 'SITE_URLS', {site: closed}), patch.object(bench, 'binary', side_effect=str), \
+                 patch.object(bench, 'attempt', side_effect=AssertionError), redirect_stdout(io.StringIO()), \
+                 redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(bench.main(['--task', T0, '--harness', 'claude', '--arm', 'playwright', '--execute',
+                                             '--out', str(out)]), 2)
+            self.assertFalse(out.exists())
+        self.assertIn(f'Site check failed: no HTTP response from {site} at {closed}', err.getvalue())
+        self.assertEqual(set(bench.SITE_URLS), {s for t in bench.TASKS for s in t['sites']})
 
     def test_hanging_site_host_fails_the_probe_before_prepare(self):
         cell = next(c for c in bench.matrix() if c['arm']=='playwright')
@@ -231,8 +259,10 @@ class BenchmarkTests(unittest.TestCase):
                 env = {k: v for k, v in os.environ.items() if not k.startswith('BENCH_')}
                 env.update(self._fake_ssh(tmp, body), FAKE_PIDS=str(pids), BENCH_PLAYWRIGHT=sys.executable,
                            BENCH_CLAUDE=sys.executable)
-                proc = subprocess.Popen([sys.executable, str(bench.ROOT.parent/'benchmark.py'), '--task', T0, '--harness',
-                                         'claude', '--arm', 'playwright', '--execute', '--out', str(out)],
+                # benchmark.py's main(), without the HTTP site preflight (no real site ports are touched).
+                code = 'import sys, benchmark; benchmark.site_down = lambda sites: None; sys.exit(benchmark.main(sys.argv[1:]))'
+                proc = subprocess.Popen([sys.executable, '-c', code, '--task', T0, '--harness', 'claude', '--arm', 'playwright',
+                                         '--execute', '--out', str(out)], cwd=bench.ROOT.parent,
                                         env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, preexec_fn=preexec)
                 try:
                     deadline = time.monotonic() + 30

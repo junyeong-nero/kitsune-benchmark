@@ -5,16 +5,17 @@ macOS, Linux or Windows; Aside and EgoLite are macOS apps and are left out of th
 """
 import argparse
 from contextlib import ExitStack, contextmanager
+import http.client
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent / 'four-way'
@@ -29,11 +30,11 @@ MODELS = {'claude-api': 'claude-opus-5-5', 'claude': 'claude-opus-5-5'}
 TASKS = json.loads((ROOT / 'testset/webarena-pro.json').read_text(encoding='utf-8'))
 DEFAULT_ARMS = ARMS if sys.platform == 'darwin' else tuple(a for a in ARMS if a not in MAC_ONLY)
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
-# Fixed classes for a failed subprocess's stderr. The stderr text itself is never recorded.
-DETAILS = (('http_402_billing', re.compile(r'HTTP 402|billing', re.I)),
-           ('ssh_unreachable', re.compile(r'Could not resolve hostname|Connection (refused|timed out|closed|reset)|'
-                                          r'No route to host|kex_exchange_identification|Host key verification failed')))
 REMOTE_STEPS = ('preflight', 'ssh_probe', 'prepare', 'grade')  # run over BENCH_WAP_SSH when it is set
+# Core's port-mode site URLs (wap_core.py tasks), the ports BENCH_WAP_SSH forwards; the preflight GETs each planned site.
+SITE_URLS = {site: url for task in json.loads((ROOT / 'testset/webarena-pro-pool.json').read_text(encoding='utf-8'))
+             for site, url in task['urls'].items()}
+SITE_TIMEOUT = 10
 
 
 def matrix(tasks=TASKS, arms=None):
@@ -123,10 +124,25 @@ def infra(exc):
     if isinstance(exc, (subprocess.CalledProcessError, subprocess.TimeoutExpired)):
         out['returncode'] = 'timeout' if isinstance(exc, subprocess.TimeoutExpired) else exc.returncode
         stderr = exc.stderr.decode(errors='replace') if isinstance(exc.stderr, bytes) else exc.stderr or ''
-    detail = next((name for name, pattern in DETAILS if pattern.search(stderr)), None)
-    if not detail and out.get('returncode') == 255 and os.getenv('BENCH_WAP_SSH') and out['step'] in REMOTE_STEPS:
-        detail = 'ssh_unreachable'  # ssh's own exit status for connection errors
-    return dict(out, detail=detail or ('timeout' if out.get('returncode') == 'timeout' else 'unknown'))
+    # Only a call over BENCH_WAP_SSH is classified as a site host problem; stderr is matched, never recorded.
+    remote = bool(os.getenv('BENCH_WAP_SSH')) and out['step'] in REMOTE_STEPS
+    detail = ('http_402_billing' if remote and 'HTTP 402' in stderr else  # gh codespace ssh on a codespace stopped for billing
+              'ssh_unreachable' if remote and out.get('returncode') == 255 else  # ssh's own exit status for its errors
+              'timeout' if out.get('returncode') == 'timeout' else 'unknown')
+    return dict(out, detail=detail)
+
+
+def site_down(sites):
+    """The first of sites whose URL gives no HTTP response (any status counts as up), or None."""
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for site in sites:
+        try:
+            opener.open(SITE_URLS[site], timeout=SITE_TIMEOUT).close()
+        except urllib.error.HTTPError as exc:
+            exc.close()
+        except (OSError, http.client.HTTPException):
+            return site
+    return None
 
 
 def stop_on_signal(signum, frame):
@@ -182,13 +198,17 @@ def main(argv=None):
 
 
 def execute(cells, tasks, executables, folder):
-    # Preflight. The site ports live in Core on the site host (website_metadata), not in this repo, so only ssh is probed.
+    # Preflight over BENCH_WAP_SSH: the host answers, then every planned site answers through its forwarded port.
     try:
         with step('preflight'):
             ssh_probe()
     except Exception as exc:
         print(f'Site host check `$BENCH_WAP_SSH true` failed: {type(exc).__name__} ({infra(exc)["detail"]}); stopped.',
               file=sys.stderr)
+        return 2
+    down = os.getenv('BENCH_WAP_SSH') and site_down(sorted({s for c in cells for s in tasks[c['task']]['sites']}))
+    if down:
+        print(f'Site check failed: no HTTP response from {down} at {SITE_URLS[down]}; stopped.', file=sys.stderr)
         return 2
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     (folder / 'plan.json').write_text(json.dumps(cells, indent=2))
