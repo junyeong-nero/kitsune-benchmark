@@ -94,14 +94,16 @@ this repository (a Codespace of it works):
 scripts/site_host.sh  # rerun after a restart; WAP_ROOT=<dir> clones Core somewhere other than ~/webarena-pro
 ```
 
-The script can be rerun; a step whose result is already there is skipped. In order, it:
+Rerun it after a restart, but not during a run: it keeps an existing image store, clone and egress rules, and
+`env start` leaves running sites up. In order, it:
 
-- **In a Codespace** (`CODESPACES=true`) only, moves containerd's storage to a file system in `/tmp`, because the
-  Docker image store (32 GB) is too small and `/tmp` has about 110 GB free. It stops dockerd and containerd, creates a
-  90 GB ext4 file `/tmp/ctrd.img`, attaches it with `losetup --find --show` (creating the free `/dev/loopN` node if the
-  Codespace lacks it; the number differs between restarts) and mounts it on `/var/lib/containerd`. Nothing is
-  deleted, so a failed mount leaves Docker as it was. Then it starts containerd and dockerd
-  (`--dns 168.63.129.16`).
+- **In a Codespace** (`CODESPACES=true` or `/workspaces` exists) only, moves containerd's storage to a file system in
+  `/tmp`, because the Docker image store (32 GB) is too small and `/tmp` has about 110 GB free. It stops dockerd and
+  containerd, creates a 90 GB ext4 file `/tmp/ctrd.img`, attaches it with `losetup --find --show` (creating the free
+  `/dev/loopN` node if the Codespace lacks it; the number differs between restarts) and mounts it on
+  `/var/lib/containerd`. Nothing is deleted: a failed mount leaves the old store intact, with dockerd and containerd
+  stopped until the next run. Then it starts containerd and dockerd (`--dns 168.63.129.16`). It prints whether it took
+  this step.
 - Installs `uv` if missing, clones WebArena-Pro to `~/webarena-pro` at `42f4a076`, runs
   `uv sync --python 3.12 --locked` and installs Playwright's Firefox.
 - Starts the 18 sites: `WP_URL_MODE=port uv run webarena-pro env start acidwave mydrive … x-lite --wait-timeout 900`.

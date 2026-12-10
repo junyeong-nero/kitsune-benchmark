@@ -14,7 +14,7 @@ Source layout:
 | --- | --- |
 | `benchmark.py` | Plans or executes the matrix |
 | `four-way/framework/` | One attempt: site reset and login, browser arm, Claude Code invocation, transcript parsing, grading. `family.py` and `gecko.mjs` set up the `mozilla` and `dh1011` arms |
-| `scripts/` | `mcp_tools_cost.py`: `tools/list` token cost of an MCP server. `wap_manifest.py`: writes the task manifest from the pool of gradable tasks |
+| `scripts/` | `mcp_tools_cost.py`: `tools/list` token cost of an MCP server. `wap_manifest.py`: writes the task manifest from the pool of gradable tasks. `site_host.sh`, `forward_sites.sh`: site-host bring-up and the agent host's SSH forward ([running](running.md#2-site-host)) |
 | `four-way/scripts/figure.py`, `four-way/figure-icons/` | Summary figures (SVG) from reports' metrics CSVs |
 | `four-way/testset/webarena-pro.json` | 20-task manifest, sampled by site from `webarena-pro-pool.json` (26 tasks on eight sites until 2026-12-02) |
 | `summary.py` | Summaries and shareable CSV from `results.jsonl` |

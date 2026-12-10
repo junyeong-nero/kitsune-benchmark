@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Bring up the 18 WebArena-Pro sites on the site host (docs/running.md, Setup steps 2-3). Run it ON the site host;
-# rerun it after a Codespace restart. Every step is skipped or repeated safely when its result is already there.
-# In a Codespace (CODESPACES=true) containerd's storage first moves to a loop-mounted file in /tmp.
+# rerun it after a Codespace restart, but not during a run (it keeps an existing store, clone and egress rules).
+# In a Codespace (CODESPACES=true or /workspaces exists) containerd's storage first moves to a loop-mounted
+# file in /tmp.
 set -euo pipefail
 
 WAP_ROOT="${WAP_ROOT:-$HOME/webarena-pro}"
@@ -12,7 +13,8 @@ SITES=(acidwave:9401 mydrive:6001 erp-next:9201 firefly:4801 metabase:6101 penpo
        nextcloud:3101 peppermint:9301 flight-search:3001 jobportal:4601 minerva-lite:7001 password-manager:3201
        pipedrive:9101 thunderbird:5201 travelmap:4701 x-lite:7101)
 
-if [ "${CODESPACES:-}" = true ]; then
+if [ "${CODESPACES:-}" = true ] || [ -d /workspaces ]; then
+  echo "Codespace: containerd's storage goes to $STORE_IMG"
   if ! mountpoint -q "$STORE_DIR"; then
     sudo pkill -x dockerd || true; sudo pkill -x containerd || true; sleep 3; sudo rm -f /var/run/docker.pid
     if [ ! -f "$STORE_IMG" ]; then
@@ -25,7 +27,7 @@ if [ "${CODESPACES:-}" = true ]; then
       free=$(sudo losetup --find); [ -b "$free" ] || sudo mknod -m 660 "$free" b 7 "${free#/dev/loop}"
       loop=$(sudo losetup --find --show "$STORE_IMG")
     fi
-    # Mount over the old store; nothing is deleted, so a failed mount leaves Docker as it was.
+    # Mount over the old store. Nothing is deleted: a failed mount leaves the old store intact, with Docker stopped.
     sudo mount "$loop" "$STORE_DIR"
   fi
   if ! pgrep -x containerd >/dev/null; then sudo sh -c 'nohup containerd > /tmp/containerd.log 2>&1 &'; sleep 4; fi
@@ -35,9 +37,12 @@ if [ "${CODESPACES:-}" = true ]; then
   fi
   for _ in $(seq 60); do sudo docker info >/dev/null 2>&1 && break; sleep 1; done
   sudo docker info >/dev/null
+else
+  echo "Not a Codespace: the image store is left where it is"
 fi
 
-command -v uv >/dev/null || { curl -LsSf https://astral.sh/uv/install.sh | sh; export PATH="$HOME/.local/bin:$PATH"; }
+export PATH="$HOME/.local/bin:$PATH"  # uv's install location; absent from PATH in non-login ssh sessions
+command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 
 [ -d "$WAP_ROOT/.git" ] || git clone https://github.com/McGill-NLP/webarena-pro.git "$WAP_ROOT"
 git -C "$WAP_ROOT" checkout -q "$WAP_COMMIT"

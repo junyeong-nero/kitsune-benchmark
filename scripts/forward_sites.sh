@@ -20,6 +20,6 @@ fi
 forwards=()
 for p in "${PORTS[@]}"; do forwards+=(-L "$p:localhost:$p"); done
 set -m  # own process group, so `kill -- -PID` also stops the ssh child of gh
-nohup gh codespace ssh -c "$CS" -- -N "${forwards[@]}" > "$LOG_FILE" 2>&1 &
+nohup gh codespace ssh -c "$CS" -- -N "${forwards[@]}" < /dev/null > "$LOG_FILE" 2>&1 &
 echo $! > "$PID_FILE"
 echo "forward started: PID $! ($PID_FILE, log $LOG_FILE)"
