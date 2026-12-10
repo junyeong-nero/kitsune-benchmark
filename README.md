@@ -28,7 +28,8 @@ python3 benchmark.py --execute --harness claude                          # step 
 Execution needs an agent host, a site host and a few environment variables: see [setup](docs/running.md#setup), and
 [Windows](docs/running.md#windows-agent-host) for a Windows agent host. `--arm`, `--task` and `--harness` select a subset.
 
-Offline tests: `python3 -m unittest discover -s tests -v`.
+Offline tests: `python3 -m unittest discover -s tests -v`. Grading tests need Core:
+`"$BENCH_WAP_CORE/.venv/bin/python" -m unittest tests.test_wap_core -v`.
 
 ## Results
 

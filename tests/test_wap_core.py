@@ -49,7 +49,7 @@ class WapCoreGradingTests(unittest.TestCase):
         self.assertEqual(len(self.pool), 116)
 
     def test_only_authoritative_strategies_are_graded(self):
-        regexes = {}
+        matches = {}  # (task, action_regex or action_contains, expected): the Tier-1 checks that read the answer
         for task_id, (_, task) in self.pool.items():
             ev = task.raw_task['eval']
             for node in self.core.authoritative(ev)['nodes']:
@@ -57,11 +57,16 @@ class WapCoreGradingTests(unittest.TestCase):
             for node in ev['nodes']:
                 for strategy in node['eval_config']['strategies']:
                     if strategy['type'] not in self.core.AUTHORITATIVE:
-                        regexes.update({(task_id, d['action_regex']): None for d in walk(strategy['config']) if 'action_regex' in d})
-        # The negative control's answer holds every Tier-1 action_regex of the pool.
-        self.assertEqual({t for t, _ in regexes}, {'079', '137'})
-        for task_id, pattern in regexes:
-            self.assertRegex(self.core.BAIT, pattern, task_id)
+                        matches.update({(task_id, k, d[k]): None for d in walk(strategy['config'])
+                                        for k in ('action_regex', 'action_contains') if k in d})
+        # The negative control's answer, as Core sees it in last_action, holds every Tier-1 action match of the pool.
+        self.assertEqual({t for t, _, _ in matches}, {'079', '137'})
+        last_action = f'send_msg_to_user({json.dumps(self.core.BAIT)})'
+        for task_id, key, expected in matches:
+            if key == 'action_regex':
+                self.assertRegex(last_action, expected, task_id)
+            else:
+                self.assertIn(expected, last_action, task_id)
 
     def test_wap_079_answer_without_a_booking_fails(self):
         import requests
