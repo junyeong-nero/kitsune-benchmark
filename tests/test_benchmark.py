@@ -188,4 +188,7 @@ class BenchmarkTests(unittest.TestCase):
             with exported.open() as f: old_rows = list(csv.DictReader(f))
             with old.open('w', newline='') as f:  # a CSV exported before the error and usage_source columns
                 writer = csv.DictWriter(f, fieldnames=list(old_rows[0])[:13], extrasaction='ignore'); writer.writeheader(); writer.writerows(old_rows)
-            self.assertEqual(summary(old), "claude kitsune {'pass': 1, 'fail': 1, 'error': 2} timeouts: 0 input: 1300 usage receipts: 3 median seconds: 25.0\n")
+            self.assertEqual(summary(old), "claude kitsune {'pass': 1, 'fail': 1, 'error': 2} timeouts: - input: 1300 usage receipts: 3 median seconds: 25.0\n")
+        spec = importlib.util.spec_from_file_location('figure', bench.ROOT/'scripts/figure.py')
+        figure = importlib.util.module_from_spec(spec); spec.loader.exec_module(figure)
+        self.assertEqual(figure.summarize(old_rows, 'claude', cost_exclude=('d',))['kitsune']['mean_input_tokens'], 150)

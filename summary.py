@@ -48,8 +48,10 @@ def main():
         usage = [r for r in group if r['input'] not in ('', None)
                  and (args.include_partial_usage or r.get('usage_source') != 'partial_stream')]
         outcomes = Counter(map(outcome, group))
-        print(*key, dict(outcomes), 'timeouts:', outcomes['timeout'], 'input:', sum(int(r['input']) for r in usage),
-              'usage receipts:', len(usage), 'median seconds:', median(times) if times else '-')
+        known = 'error' in group[0]  # a CSV exported before the error column cannot tell a timeout from an error
+        print(*key, dict(outcomes), 'timeouts:', outcomes['timeout'] if known else '-',
+              'input:', sum(int(r['input']) for r in usage), 'usage receipts:', len(usage),
+              'median seconds:', median(times) if times else '-')
 
 
 if __name__ == '__main__': main()
