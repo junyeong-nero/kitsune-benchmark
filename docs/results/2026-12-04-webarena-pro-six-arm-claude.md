@@ -4,19 +4,27 @@
 [20-task set](../running.md) sampled over 18 sites, with all six arms: Kitsune (`1104bad`, the 0.9.0 release),
 `dh1011/firefox-mcp`, Playwright MCP, `mozilla/firefox-mcp`, Aside and EgoLite, under Claude Code (`claude-opus-5-5`).
 
-![WebArena-Pro, 20 tasks on 18 sites, 120 attempts, Claude Code. Passed: Kitsune 11/20, Playwright MCP 10/20, mozilla/firefox-mcp 11/20, Aside 9/19, EgoLite 12/20. Mean input tokens per attempt without wap-247: Kitsune 209k, Playwright MCP 649k, mozilla 1,421k, Aside 319k, EgoLite 532k.](../assets/2026-12-04-webarena-pro-grouped.svg)
+![WebArena-Pro, 20 tasks on 18 sites, 120 attempts, Claude Code. Passed: Kitsune 10/20, Playwright MCP 10/20, mozilla/firefox-mcp 11/20, Aside 9/19, EgoLite 12/20. Mean input tokens per attempt without wap-247: Kitsune 209k, Playwright MCP 649k, mozilla 1,421k, Aside 319k, EgoLite 532k.](../assets/2026-12-04-webarena-pro-grouped.svg)
 
 The figure leaves out `dh1011/firefox-mcp` (in the tables below) and, for input and calls, `wap-247`.
 
+**Corrected on 2026-12-10: Kitsune 10/20, not 11/20.** Its `wap-079` pass came from a grading defect
+([#170](https://github.com/junyeong-nero/kitsune-benchmark/issues/170)), not from a booking. The harness gave Core the
+agent's answer as its last action, and a fallback check matched `(?i)select` against "preselected" in Kitsune's answer.
+The grader now accepts only backend and answer checks. Re-grading the stored rubric results of this run changes no
+other cell, and `wap-079` failed on every arm.
+
 **Outcome.**
 
-- **Passes are between 9 and 12 of 20 and do not rank the tools.** Nine tasks passed on every arm and seven on none.
-  Of the four that split, one is a real tool difference (`wap-204`, drawing in Penpot), two turned on the agent's
-  answer or approach with the same result on screen, and one was a sign-in failure of the harness.
+- **Passes are between 9 and 12 of 20 and do not rank the tools.** Nine tasks passed on every arm and eight on none.
+  Of the three that split, one is a real tool difference (`wap-204`, drawing in Penpot), one turned on the agent's
+  approach with the same result on screen, and one was a sign-in failure of the harness.
 - **Cost separates them, as before.** On the nine tasks every arm passed, Kitsune used the least input (1,427k),
   then dh1011 (2,218k), Aside (2,678k), EgoLite (4,368k), Playwright MCP (6,800k) and mozilla (15,880k).
-- **The new set is not saturated, but it is not discriminating either:** 16 of 20 tasks gave the same result on
+- **The new set is not saturated, but it is not discriminating either:** 17 of 20 tasks gave the same result on
   every arm.
+- **Three tasks are ambiguous** (`wap-079`, `wap-128`, `wap-171`; see Reading): without them, passes are EgoLite 11/17,
+  mozilla 10/17, Kitsune, dh1011 and Playwright MCP 9/17, Aside 8/16.
 
 [Public per-attempt metrics (CSV)](2026-12-04-webarena-pro-six-arm-claude.csv). Recompute with
 `python3 summary.py docs/results/2026-12-04-webarena-pro-six-arm-claude.csv`.
@@ -26,8 +34,8 @@ The figure leaves out `dh1011/firefox-mcp` (in the tables below) and, for input 
 | Arm | Passed | Mean score | Calls | Mean calls | Tool errors | Input | Timeouts | Median s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | EgoLite 0.6.4 | 12/20 | 0.67 | 357 | 17.9 | 41 | 10,598k | 0 | 82 |
-| **Kitsune** `1104bad` | 11/20 | 0.58 | 274 | 13.7 | 23 | 3,980k¹ | 1 | 74 |
 | `mozilla/firefox-mcp` `a8e26ab` | 11/20 | 0.62 | 1,488 | 74.4 | 106 | 27,652k | 0 | 80 |
+| **Kitsune** `1104bad` | 10/20 | 0.53 | 274 | 13.7 | 23 | 3,980k¹ | 1 | 74 |
 | `dh1011/firefox-mcp` `64212a5` | 10/20 | 0.53 | 350 | 17.5 | 57 | 6,331k¹ | 1 | 54 |
 | Playwright MCP 0.0.83 | 10/20 | 0.57 | 731 | 36.5 | 34 | 12,337k¹ | 1 | 58 |
 | Aside 1.26 | 9/19² | 0.52 | 292 | 14.6 | 57 | 5,783k¹ | 1 | 75 |
@@ -57,7 +65,7 @@ Input counts every input token, cached or not. Mean score is the mean rubric sco
 | wap-003 | acidwave | F 5 / 42k | F 7 / 56k | F 63 / 910k | F 49 / 669k | F 12 / 257k | F 9 / 134k |
 | wap-042 | erp-next | P 25 / 462k | P 29 / 585k | P 60 / 1,059k | P 144 / 3,100k | P 25 / 575k | P 43 / 1,231k |
 | wap-057 | firefly | P 4 / 36k | P 3 / 38k | P 25 / 497k | P 23 / 138k | P 3 / 70k | P 3 / 48k |
-| wap-079 | flight-search | **P** 15 / 171k | F 14 / 170k | F 32 / 394k | F 42 / 520k | F 21 / 523k | F 14 / 276k |
+| wap-079 | flight-search | F 15 / 171k | F 14 / 170k | F 32 / 394k | F 42 / 520k | F 21 / 523k | F 14 / 276k |
 | wap-096 | jobportal | F 10 / 155k | F 18 / 302k | F 31 / 706k | F 88 / 1,653k | F 18 / 563k | F 16 / 304k |
 | wap-099 | mattermost | F 12 / 138k | F 8 / 59k | F 11 / 111k | F 37 / 392k | F 7 / 145k | F 8 / 112k |
 | wap-128 | metabase | P 9 / 87k | P 12 / 165k | P 16 / 255k | P 25 / 269k | P 12 / 270k | P 10 / 168k |
@@ -83,9 +91,6 @@ Input counts every input token, cached or not. Mean score is the mean rubric sco
   - Kitsune and dh1011 scored 0: both created the file and could draw nothing. Both send synthetic pointer events
     from an extension, and Penpot's canvas rejects them (`Element.setPointerCapture: Invalid pointer id`). Kitsune's
     real-mouse click needs an OS helper and Accessibility permission that the benchmark runtime does not have.
-- **`wap-079` (flight-search): only Kitsune passed, on its answer.** All six agents chose the same round trip
-  (Air Canada AC2453 out on 3 May). This task failed on every arm in all nine earlier runs. It measures the
-  wording of the answer, like `wap-077` in the first set.
 - **`wap-193` (Notion): only EgoLite passed.** Every agent reported a new page with two five-column tables. EgoLite's
   were inline table-view databases; the others' were plain tables. The grader accepts one kind.
 - **`wap-227` (Peppermint): Aside's miss is the harness's**, not the tool's (excluded above).
@@ -98,6 +103,24 @@ Input counts every input token, cached or not. Mean score is the mean rubric sco
   EgoLite answered Vaud at about $32 and were graded wrong.
 - `wap-096`, `wap-099`, `wap-171` and `wap-261` failed on every arm with the tool working. `wap-096` and `wap-261`
   also failed on every arm in the first set.
+
+**Ambiguous tasks**
+
+The wording of these three leaves a choice that the grader does not accept, so one attempt per cell says nothing about
+the tool ([#179](https://github.com/junyeong-nero/kitsune-benchmark/issues/179)). The tasks are upstream's and are
+unchanged.
+
+- **`wap-079` (flight-search)** asks to "choose a ticket"; the grader needs a booking. All six agents named the same
+  round trip (Air Canada AC2453 out on 3 May) and none booked. Kitsune's pass in the original report was the grading
+  defect above. The task failed on every arm in all nine earlier runs.
+- **`wap-128` (Metabase)** asks which product category has the most products. Metabase holds the seeded `My DB` and
+  its built-in `Sample Database`. All six arms here read `My DB` and answered "Accessories". Kitsune main `4fe56c1`
+  later counted `Sample Database` and answered "Widget" (fail), then passed on a repeat of the same build. This run's
+  six passes are one sample each of that choice.
+- **`wap-171` (Nextcloud)** asks to create `/marketing/strategy.md`, and the site already shows a `Marketing` folder.
+  Kitsune, dh1011, Playwright MCP and Aside put the file there, and the grader's request for `/marketing` got a 404.
+  Kitsune `4fe56c1` passed it once and failed it once in the same way. This run's results are one sample each of that
+  choice.
 
 **Cost**
 
@@ -149,7 +172,7 @@ if the sign-in did not hold.
 - **Aside and EgoLite did not run under the same conditions as the other four**: a different browser engine, an
   existing profile shared by all 18 sites, and a Korean UI on two sites. Their cells may have been affected by other
   sites' cookies in ways that did not show as a sign-in failure.
-- Sixteen of 20 tasks gave the same result on every arm, so this set mostly measures cost. Only `wap-204` separated
+- Seventeen of 20 tasks gave the same result on every arm, so this set mostly measures cost. Only `wap-204` separated
   tools on success, and it has one repeat.
 - mozilla's `new_page` times out in this Firefox build on every attempt (see the
   [2026-12-02 report](2026-12-02-webarena-pro-firefox-family.md)); that adds one or two calls per attempt.
