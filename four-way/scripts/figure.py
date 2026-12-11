@@ -6,6 +6,7 @@ groups of rows, each from one report's CSV and one harness, restricted to the ta
 position comes from the grid constants below, so columns, rows and bars stay aligned. FIGURES holds each figure's
 groups, text and axis ranges. A figure may leave cells out: `excluded` drops (arm, task) cells that were not graded,
 and `cost_exclude` keeps tasks out of the input and call means of every arm (a timeout has no usage receipt).
+Rows with `usage_source` partial_stream (summed from a stream without a result event) stay out of those means too.
 
 Usage: python3 four-way/scripts/figure.py docs/assets/<figure>.svg --figure <figure>
 """
@@ -114,7 +115,7 @@ def summarize(rows, harness, tasks=None, excluded=(), cost_exclude=()):
             groups[r['arm']].append(r)
     out = {}
     for arm, g in groups.items():
-        cost = [r for r in g if r['task'] not in cost_exclude]
+        cost = [r for r in g if r['task'] not in cost_exclude and r.get('usage_source') != 'partial_stream']
         out[arm] = {'attempts': len(g), 'pass': sum(r['status'] == 'pass' for r in g),
                     'mean_input_tokens': sum(int(r['input']) for r in cost) / len(cost),
                     'mean_tool_calls': sum(int(r['tool_calls']) for r in cost) / len(cost)}

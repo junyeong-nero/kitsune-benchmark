@@ -26,15 +26,25 @@ def _events(stdout):
     return events
 
 
+def _claude_tokens(usages):
+    usages = list(usages)
+    total = lambda key: sum(u.get(key, 0) or 0 for u in usages)
+    cached = total('cache_read_input_tokens')
+    return {'input': total('input_tokens') + total('cache_creation_input_tokens') + cached,
+            'cached_input': cached, 'output': total('output_tokens')}
+
+
 def claude(stdout):
     tools, errors, final, result = Counter(), [], '', None
-    names, source = {}, None
+    names, source, requests = {}, None, {}
     for e in _events(stdout):
         if e.get('type') == 'system' and e.get('subtype') == 'init':
             source = e.get('apiKeySource')
         message = e.get('message')  # some events (e.g. system notices) carry a plain string here
         content = (message.get('content') if isinstance(message, dict) else None) or []
         if e.get('type') == 'assistant':
+            if isinstance(message, dict) and message.get('usage'):  # one event per content block, each repeating its request's usage
+                requests[message.get('id')] = message['usage']
             for block in content:
                 if block.get('type') == 'tool_use':
                     names[block.get('id')] = block.get('name')
@@ -48,10 +58,11 @@ def claude(stdout):
         elif e.get('type') == 'result':
             result = e
     usage = (result or {}).get('usage') or {}
-    cached = usage.get('cache_read_input_tokens', 0)
-    tokens = {'input': usage.get('input_tokens', 0) + usage.get('cache_creation_input_tokens', 0) + cached,
-              'cached_input': cached, 'output': usage.get('output_tokens', 0)} if usage else None
-    return {'api_key_source': source,
+    tokens, usage_source = (_claude_tokens([usage]), 'result') if usage else (None, None)
+    if not result and requests:  # killed before its result event (a timeout): sum the API requests it made
+        tokens = dict(_claude_tokens(requests.values()), output=None)  # per-event output_tokens is a streaming count
+        usage_source = 'partial_stream'
+    return {'api_key_source': source, 'usage_source': usage_source,
             'completed': bool(result) and not result.get('is_error') and result.get('subtype') == 'success',
             'turns': (result or {}).get('num_turns'), 'cost_usd': (result or {}).get('total_cost_usd'),
             'tokens': tokens, 'tool_calls': sum(tools.values()), 'tools': dict(tools), 'tool_errors': errors,

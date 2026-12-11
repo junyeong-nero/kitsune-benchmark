@@ -149,3 +149,46 @@ class BenchmarkTests(unittest.TestCase):
         x = {'type':'turn.completed','usage':{'input_tokens':40,'cached_input_tokens':10,'output_tokens':5}}
         self.assertEqual(summarize('claude',json.dumps(c))['tokens'],dict(input=12,cached_input=5,output=6))
         self.assertEqual(summarize('codex',json.dumps(x))['tokens'],dict(input=40,cached_input=10,output=5))
+
+    def test_claude_usage_from_assistant_events_without_result(self):
+        # Synthetic stream-json: an event per content block repeats its request's usage, with a streaming output count.
+        usage = lambda creation, read, out: {'input_tokens':2,'cache_creation_input_tokens':creation,'cache_read_input_tokens':read,'output_tokens':out}
+        step = lambda mid, u, *blocks: [{'type':'assistant','message':{'id':mid,'usage':u,'content':[b]}} for b in blocks]
+        init = {'type':'system','subtype':'init','apiKeySource':'none'}
+        stream = [init, *step('msg_a', usage(100,50,4), {'type':'thinking'}, {'type':'tool_use','id':'t1','name':'browse'}),
+                  {'type':'user','message':{'content':[{'type':'tool_result','tool_use_id':'t1'}]}},
+                  *step('msg_b', usage(30,150,8), {'type':'text','text':'FINAL ANSWER: Denver'})]
+        result = {'type':'result','subtype':'success','is_error':False,'total_cost_usd':0.1,'usage':usage(130,200,900)}
+        result['usage']['input_tokens'] = 4
+        lines = lambda events: '\n'.join(map(json.dumps, events))
+        done, killed = summarize('claude', lines(stream + [result])), summarize('claude', lines(stream) + '\n# stderr\nkilled')
+        self.assertEqual((done['tokens'], done['usage_source']), (dict(input=334,cached_input=200,output=900), 'result'))
+        self.assertEqual((killed['tokens'], killed['usage_source']), (dict(input=334,cached_input=200,output=None), 'partial_stream'))
+        self.assertEqual((killed['cost_usd'], killed['completed'], killed['tool_calls']), (None, False, 1))
+        self.assertIsNone(summarize('claude', lines([init]))['usage_source'])
+
+    def test_summary_counts_timeouts_and_partial_usage(self):
+        import subprocess, sys
+        row = dict(harness='claude', model='m', split='test', arm='kitsune', score=0.0, tool_calls=1, tool_errors=[], error=None)
+        rows = [dict(row, task='a', status='pass', agent_seconds=10, tokens=dict(input=100, cached_input=50, output=5), usage_source='result'),
+                dict(row, task='b', status='fail', agent_seconds=20, tokens=dict(input=200, cached_input=50, output=5)),
+                dict(row, task='c', status='error', error='timeout', agent_seconds=600,
+                     tokens=dict(input=1000, cached_input=900, output=None), usage_source='partial_stream'),
+                dict(row, task='d', status='error', error='agent_exit_1', agent_seconds=30, tokens=None)]
+        line = "claude kitsune {'pass': 1, 'fail': 1, 'timeout': 1, 'error': 1} timeouts: 1 input: %d usage receipts: %d median seconds: 25.0\n"
+        summary = lambda *args: subprocess.run([sys.executable, str(bench.ROOT.parent/'summary.py'), *map(str, args)],
+                                               check=True, capture_output=True, text=True).stdout
+        with tempfile.TemporaryDirectory() as tmp:
+            results, exported, old = Path(tmp)/'results.jsonl', Path(tmp)/'metrics.csv', Path(tmp)/'old.csv'
+            results.write_text(''.join(json.dumps(r) + '\n' for r in rows))
+            self.assertEqual(summary(results, '--csv', exported), line % (300, 2))
+            self.assertEqual(summary(exported), line % (300, 2))
+            self.assertEqual(summary(results, '--include-partial-usage'), line % (1300, 3))
+            self.assertEqual(summary(exported, '--include-partial-usage'), line % (1300, 3))
+            with exported.open() as f: old_rows = list(csv.DictReader(f))
+            with old.open('w', newline='') as f:  # a CSV exported before the error and usage_source columns
+                writer = csv.DictWriter(f, fieldnames=list(old_rows[0])[:13], extrasaction='ignore'); writer.writeheader(); writer.writerows(old_rows)
+            self.assertEqual(summary(old), "claude kitsune {'pass': 1, 'fail': 1, 'error': 2} timeouts: - input: 1300 usage receipts: 3 median seconds: 25.0\n")
+        spec = importlib.util.spec_from_file_location('figure', bench.ROOT/'scripts/figure.py')
+        figure = importlib.util.module_from_spec(spec); spec.loader.exec_module(figure)
+        self.assertEqual(figure.summarize(old_rows, 'claude', cost_exclude=('d',))['kitsune']['mean_input_tokens'], 150)
