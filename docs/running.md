@@ -59,7 +59,7 @@ Within each harness the starting arm rotates by task (Aside → EgoLite → Play
 npm ci && npm run setup:firefox
 # A separate checkout, not the user's running Kitsune installation:
 git clone https://github.com/junyeong-nero/kitsune.git ../kitsune-bench-runtime
-git -C ../kitsune-bench-runtime checkout 4e6d6fb
+git -C ../kitsune-bench-runtime checkout 1104bad  # 0.9.0, the commit of the latest published run (2026-12-04)
 uv sync --locked --directory ../kitsune-bench-runtime
 export BENCH_KITSUNE_CHECKOUT="$(cd ../kitsune-bench-runtime && pwd)"
 
@@ -69,6 +69,9 @@ git clone https://github.com/mozilla/firefox-mcp mozilla_firefox-mcp && (cd mozi
 git clone https://github.com/dh1011/firefox-mcp dh1011_firefox-mcp && (cd dh1011_firefox-mcp && git checkout 64212a5 && npm ci && npm run build)
 ```
 
+- To test another Kitsune build (for example main), check out that commit in the runtime checkout, run
+  `uv sync --locked` there and name the commit in the run directory (`--out runs/<name>-<sha>`). `benchmark.py` prints
+  `ready <sha>` for each Kitsune cell.
 - Before any Kitsune cell runs, `benchmark.py` checks `uv sync --locked --check` on the checkout and stops on a stale
   `.venv`.
 - `mozilla` and `dh1011` run in Playwright's Firefox on a throwaway profile, which the runner starts and signs in over
@@ -83,39 +86,50 @@ git clone https://github.com/dh1011/firefox-mcp dh1011_firefox-mcp && (cd dh1011
 
 ### 2. Site host
 
-Use a disposable Linux Docker host with `uv`, preferably separate from a memory-constrained agent host. Site resets destroy changes.
-The 18 images take about 28 GB and the running sites about 5 GB of RAM.
+Use a disposable Linux Docker host, preferably separate from a memory-constrained agent host. Site resets destroy
+changes. The 18 images take about 28 GB and the running sites about 5 GB of RAM. On the site host, in a checkout of
+this repository (a Codespace of it works):
 
 ```sh
-git clone https://github.com/McGill-NLP/webarena-pro.git
-git -C webarena-pro checkout 42f4a076
-cd webarena-pro/webarena-pro-core
-uv sync --python 3.12 --locked
-PLAYWRIGHT_SKIP_BROWSER_GC=1 uv run python -m playwright install firefox
-WP_URL_MODE=port uv run webarena-pro env start acidwave mydrive erp-next firefly metabase penpot mattermost notion nextcloud peppermint \
-  flight-search jobportal minerva-lite password-manager pipedrive thunderbird travelmap x-lite --wait-timeout 900
-export BENCH_WAP_CORE="$PWD"  # set this on the agent host too, to this site-host path
+scripts/site_host.sh  # rerun after a restart; WAP_ROOT=<dir> clones Core somewhere other than ~/webarena-pro
 ```
 
-**In a Codespace** the Docker image store (32 GB) is too small. Before starting the sites, put containerd's storage on
-a file system in `/tmp` (about 110 GB free; emptied when the Codespace restarts, so the images are pulled again):
+Rerun it after a restart, but not during a run: it keeps an existing image store, clone and egress rules, and
+`env start` leaves running sites up. In order, it:
 
-```sh
-sudo pkill -x dockerd; sudo pkill -x containerd; sleep 3; sudo rm -f /var/run/docker.pid
-sudo truncate -s 90G /tmp/ctrd.img && sudo mkfs.ext4 -q -F /tmp/ctrd.img
-sudo rm -rf /var/lib/containerd/* && sudo mount -o loop /tmp/ctrd.img /var/lib/containerd
-sudo sh -c 'nohup containerd > /tmp/containerd.log 2>&1 &'; sleep 4
-sudo sh -c 'nohup dockerd --containerd /run/containerd/containerd.sock --dns 168.63.129.16 > /tmp/dockerd.log 2>&1 &'
-```
+- **In a Codespace** (`CODESPACES=true` or `/workspaces` exists) only, moves containerd's storage to a file system in
+  `/tmp`, because the Docker image store (32 GB) is too small and `/tmp` has about 110 GB free. It stops dockerd and
+  containerd, creates a 90 GB ext4 file `/tmp/ctrd.img`, attaches it with `losetup --find --show` (creating the free
+  `/dev/loopN` node if the Codespace lacks it; the number differs between restarts) and mounts it on
+  `/var/lib/containerd`. Nothing is deleted: a failed mount leaves the old store intact, with dockerd and containerd
+  stopped until the next run. Then it starts containerd and dockerd (`--dns 168.63.129.16`). It prints whether it took
+  this step.
+- Installs `uv` if missing, clones WebArena-Pro to `~/webarena-pro` at `42f4a076`, runs
+  `uv sync --python 3.12 --locked` and installs Playwright's Firefox.
+- Starts the 18 sites: `WP_URL_MODE=port uv run webarena-pro env start acidwave mydrive … x-lite --wait-timeout 900`.
+- Applies the egress rules of step 3 once the sites are ready.
+- Prints each site's port and HTTP status, then `BENCH_WAP_CORE=<path>`: set that on the agent host too.
 
 A directory in `/tmp` does not work in place of the image file: `/tmp` has default ACLs that the image layers
 inherit, and containers then fail with `Permission denied`.
+
+> [!WARNING]
+> - **A Codespace restart costs about 15–20 minutes.** `/tmp` is emptied (the image file with about 28 GB of pulled
+>   images, and `/tmp/wap_core.py`) and the egress rules are gone; `env start` for the 18 sites took about 15 minutes.
+>   Rerun `scripts/site_host.sh` there and `scripts/forward_sites.sh` on the agent host.
+> - **Codespaces spending limits stop the site host mid-run.** When the account reaches its limit, GitHub stops the
+>   Codespace and `gh codespace ssh` fails with `HTTP 402: Usage of this codespace is currently disallowed: There is a
+>   billing issue ...`. The next cell then hangs in `prepare` for up to 15 minutes
+>   ([#172](https://github.com/junyeong-nero/kitsune-benchmark/issues/172)). Check the spending limit and remaining
+>   usage before a run.
 
 ### 3. Block container internet egress
 
 Needed for the flight-search task. Disable container internet egress on the site host while still allowing localhost and forwarded clients to reach the sites. Otherwise the flight-search backend geolocates the host, and prepare rejects any environment other than US/USD.
 
-On a Docker host with the default `172.17.0.0/16` bridge and the iptables backend, the run used these rules. Adapt them to your bridge and reapply after a host restart. They affect every container on that bridge, not just the selected apps.
+On a Docker host with the default `172.17.0.0/16` bridge and the iptables backend, the run used these rules;
+`scripts/site_host.sh` inserts them in this order, and again when rerun after a host restart. On another bridge, adapt
+them in the script. They affect every container on that bridge, not just the selected apps.
 
 ```sh
 sudo iptables -I DOCKER-USER -s 172.17.0.0/16 -m conntrack --ctstate NEW ! -d 10.0.0.0/8 -j REJECT
@@ -127,15 +141,18 @@ sudo iptables -I DOCKER-USER -s 172.17.0.0/16 -d 192.168.0.0/16 -j RETURN
 
 **Local Core:** put `uv` on `PATH` and leave `BENCH_WAP_SSH` unset.
 
-**Codespace:** install Core and start the sites there, then on the agent host:
+**Codespace:** run `scripts/site_host.sh` there, then on the agent host:
 
 ```sh
 export CS=your-codespace-name
-gh codespace ssh -c "$CS" -- 'cat > /tmp/wap_core.py' < four-way/framework/wap_core.py
+scripts/forward_sites.sh
 export BENCH_WAP_SSH="gh codespace ssh -c $CS --" BENCH_WAP_SCRIPT=/tmp/wap_core.py
-export BENCH_WAP_CORE=/absolute/remote/path/to/webarena-pro-core
-gh codespace ssh -c "$CS" -- -N $(for p in 9401 6001 9201 4801 6101 9001 5101 7301 3101 9301 3001 4601 7001 3201 9101 5201 4701 7101; do printf -- '-L %s:localhost:%s ' $p $p; done)  # leave running in another terminal
+export BENCH_WAP_CORE=/absolute/remote/path/to/webarena-pro-core  # as printed by site_host.sh
 ```
+
+`scripts/forward_sites.sh` copies `four-way/framework/wap_core.py` to `/tmp/wap_core.py` in the Codespace, starts the
+SSH forward (`-N -L`) of the 18 site ports in the background and records its PID in `/tmp/forward_sites.$CS.pid`
+(log next to it). Stop it with `kill -- -"$(cat /tmp/forward_sites.$CS.pid)"`.
 
 The runner does not start, pay for or stop a Codespace.
 
@@ -143,7 +160,7 @@ The runner does not start, pay for or stop a Codespace.
 > Forward the ports over SSH (`-L`), not with `gh codespace ports forward`. Under parallel load, that
 > forwarder drops requests: in four tabs walking Travelmap pages, 6–7 of 189 page requests never reached the
 > site and timed out after 15 s, in each of two runs. Over SSH it was 0 of 189, also twice (kitsune#605).
-> `gh codespace cp` fails on a remote `/tmp` path, hence the `ssh … cat` copy above.
+> `gh codespace cp` fails on a remote `/tmp` path, hence the `ssh … cat` copy in `forward_sites.sh`.
 
 ## Run
 
@@ -228,8 +245,7 @@ uv run --no-project python benchmark.py --execute --harness claude --arm playwri
 
 - If `claude` resolves to an npm `claude.cmd` shim, set `BENCH_CLAUDE` to a `claude.exe`. `cmd.exe` cannot pass
   the multi-line prompt.
-- A Codespace's `/tmp` is emptied when it restarts: copy `wap_core.py` again, redo the image-store step, restart the
-  sites and reapply the egress rules.
+- A Codespace's `/tmp` is emptied when it restarts: rerun `scripts/site_host.sh` there and copy `wap_core.py` again.
 - `npm run setup:firefox` and `npm run benchmark` use POSIX shell syntax; use the commands above instead.
 - For the `mozilla` and `dh1011` arms, build the two checkouts as in step 1 and set `BENCH_FAMILY_ROOT`.
 
