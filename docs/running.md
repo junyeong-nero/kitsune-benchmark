@@ -176,6 +176,9 @@ python3 benchmark.py --execute --harness claude                           # step
   `audit.json` (the bridge's command audit, without typed values or secrets). Start there when a Kitsune cell fails.
 - A graded failure or a 600-second agent timeout does not stop the matrix.
 - Infrastructure errors, other agent errors and `billing_mismatch` **stop** it for inspection. Never read a partial run as failures.
+- **To stop a run**, also one started in the background (`nohup … &`), send SIGTERM: `kill <benchmark.py pid>`.
+  The current cell's browser runtime and agent are torn down, `results.jsonl` ends with a `stopped` row and the exit
+  status is 130.
 - There is no automatic quota retry or resume; rerun the remaining cells with filters into a new `--out`.
 - **Do not publish the raw output directory:** it may contain site data and auth material.
 

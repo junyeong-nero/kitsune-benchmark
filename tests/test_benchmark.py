@@ -1,20 +1,33 @@
 import csv
-from contextlib import nullcontext, redirect_stdout
+from contextlib import nullcontext, redirect_stderr, redirect_stdout
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
+import shlex
+import signal
+import socket
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
 import benchmark as bench
 from framework import runner as run
+from framework.launch import launch
 from framework.transcript import summarize
 
 
 T0, T1 = (t['id'] for t in bench.TASKS[:2])
-ENV = dict(BENCH_WAP_CORE='core', BENCH_KITSUNE_CHECKOUT='checkout', BENCH_FAMILY_ROOT='family', ANTHROPIC_API_KEY='k')
+# BENCH_WAP_SSH empty: no test reaches a site host the operator's shell may point at.
+ENV = dict(BENCH_WAP_CORE='core', BENCH_KITSUNE_CHECKOUT='checkout', BENCH_FAMILY_ROOT='family', ANTHROPIC_API_KEY='k',
+           BENCH_WAP_SSH='')
+# A fake BENCH_WAP_SSH: `true` (the probe) succeeds; anything else (prepare, grade) runs the body the test appends.
+FAKE_SSH = 'import os, subprocess, sys, time\nif sys.argv[-1] == "true":\n    sys.exit(0)\n'
+HANG = shlex.join([sys.executable, '-c', 'import time; time.sleep(60)'])
 
 
 class BenchmarkTests(unittest.TestCase):
@@ -139,10 +152,156 @@ class BenchmarkTests(unittest.TestCase):
             init = {'type':'system','subtype':'init','apiKeySource':source}
             result = {'type':'result','is_error':False,'subtype':'success','result':'FINAL ANSWER: Denver'}
             return json.dumps(init) + '\n' + json.dumps(result), '', 0, False, 1.0
-        with tempfile.TemporaryDirectory() as tmp, patch.object(run, 'wap_core', core), patch.object(run,'agent',agent):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict('os.environ', ENV), patch.object(run, 'wap_core', core), \
+             patch.object(run,'agent',agent):
             result = run.attempt(cell, task, {'command':'pw','args':[]}, 'claude', Path(tmp)/'log')
         self.assertEqual(events,['prepare','agent','grade'])
         return result
+
+    def _fake_ssh(self, tmp, body):
+        script = Path(tmp)/'fake_ssh.py'
+        script.write_text(FAKE_SSH + body)
+        return dict(ENV, BENCH_WAP_SSH=shlex.join([sys.executable, str(script)]), BENCH_WAP_SCRIPT='/tmp/wap_core.py')
+
+    def test_infra_error_records_step_returncode_and_detail_but_no_secrets(self):
+        body = ('print(json.dumps({"cookies": [{"name": "sid", "value": "COOKIE-SECRET"}], "password": "PASSWORD-SECRET"}))\n'
+                'sys.stderr.write("Authorization: Bearer TOKEN-SECRET\\nHTTP 402: Usage of this codespace is currently '
+                'disallowed: There is a billing issue\\n")\nsys.exit(255)\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)/'out'
+            env = dict(self._fake_ssh(tmp, 'import json\n' + body), BENCH_WAP_CORE='/core/CORE-SECRET')
+            argv = ['--task', T0, '--harness', 'claude', '--arm', 'playwright', '--execute', '--out', str(out)]
+            with patch.dict('os.environ', env), patch.object(bench, 'binary', side_effect=str), \
+                 patch.object(bench, 'settings', return_value=nullcontext({})), patch.object(bench, 'site_down', return_value=None), \
+                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(bench.main(argv), 2)
+            text = (out/'results.jsonl').read_text()
+        row = json.loads(text)
+        self.assertEqual({k: row[k] for k in ('status', 'error', 'step', 'returncode', 'detail')},
+                         {'status': 'infra_error', 'error': 'CalledProcessError', 'step': 'prepare', 'returncode': 255,
+                          'detail': 'http_402_billing'})
+        self.assertIn('CalledProcessError at prepare (http_402_billing)', err.getvalue())
+        for secret in ('SECRET', 'Bearer', 'cookies', 'password', 'wap_core.py', 'uv run', 'HTTP 402'):
+            self.assertNotIn(secret, text)
+            self.assertNotIn(secret, err.getvalue())
+
+    def test_infra_detail_classes(self):
+        cpe = lambda rc, stderr: subprocess.CalledProcessError(rc, ['ssh'], 'out', stderr)
+        refused = 'ConnectionRefusedError: [Errno 61] Connection refused'
+        for ssh, exc, step, expected in (('ssh host', cpe(255, 'ssh: connect to host h port 22: Connection refused'), 'grade', 'ssh_unreachable'),
+                                         ('ssh host', cpe(255, ''), 'preflight', 'ssh_unreachable'),
+                                         ('ssh host', cpe(1, b'HTTP 402: ... billing issue'), 'ssh_probe', 'http_402_billing'),
+                                         ('ssh host', cpe(1, refused), 'prepare', 'unknown'),  # a site, not the host
+                                         ('ssh host', cpe(1, refused), 'sign_in', 'unknown'),
+                                         ('ssh host', cpe(255, ''), 'sign_in', 'unknown'),
+                                         ('', cpe(255, 'HTTP 402'), 'prepare', 'unknown'),  # local Core
+                                         ('ssh host', subprocess.TimeoutExpired(['ssh'], 30, stderr=b''), 'ssh_probe', 'timeout'),
+                                         ('ssh host', ValueError('Missing executable: claude'), 'browser_setup', 'unknown')):
+            exc.step = step
+            with patch.dict('os.environ', {'BENCH_WAP_SSH': ssh}):
+                detail = bench.infra(exc)
+            self.assertEqual((detail['step'], detail['detail']), (step, expected))
+        self.assertEqual(bench.infra(subprocess.TimeoutExpired(['x'], 9))['returncode'], 'timeout')
+        self.assertEqual(bench.infra(RuntimeError('x')), {'step': None, 'detail': 'unknown'})
+
+    def test_preflight_names_a_site_without_http_response(self):
+        with socket.socket() as s:  # a port nothing listens on
+            s.bind(('127.0.0.1', 0)); closed = f'http://127.0.0.1:{s.getsockname()[1]}'
+        site = bench.TASKS[0]['sites'][0]
+        with launch() as url, tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)/'out'
+            up = url.rsplit('/', 1)[0] + '/missing'  # a 404 still counts as up
+            with patch.object(bench, 'SITE_URLS', {'up': up, 'down': closed}):
+                self.assertIsNone(bench.site_down(['up']))
+                self.assertEqual(bench.site_down(['up', 'down']), 'down')
+            with tempfile.TemporaryDirectory() as fake, patch.dict('os.environ', self._fake_ssh(fake, 'sys.exit(1)\n')), \
+                 patch.object(bench, 'SITE_URLS', {site: closed}), patch.object(bench, 'binary', side_effect=str), \
+                 patch.object(bench, 'attempt', side_effect=AssertionError), redirect_stdout(io.StringIO()), \
+                 redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(bench.main(['--task', T0, '--harness', 'claude', '--arm', 'playwright', '--execute',
+                                             '--out', str(out)]), 2)
+            self.assertFalse(out.exists())
+        self.assertIn(f'Site check failed: no HTTP response from {site} at {closed}', err.getvalue())
+        self.assertEqual(set(bench.SITE_URLS), {s for t in bench.TASKS for s in t['sites']})
+
+    def test_hanging_site_host_fails_the_probe_before_prepare(self):
+        cell = next(c for c in bench.matrix() if c['arm']=='playwright')
+        start = time.monotonic()
+        with patch.dict('os.environ', dict(ENV, BENCH_WAP_SSH=HANG, BENCH_WAP_SCRIPT='/tmp/wap_core.py')), \
+             patch.object(run, 'PROBE_TIMEOUT', 0.5), patch.object(run, 'wap_core', side_effect=AssertionError('prepare called')), \
+             tempfile.TemporaryDirectory() as tmp, self.assertRaises(subprocess.TimeoutExpired) as caught:
+            run.attempt(cell, bench.TASKS[0], {}, 'claude', Path(tmp)/'log')
+        self.assertLess(time.monotonic() - start, 10)
+        self.assertEqual(bench.infra(caught.exception), {'step': 'ssh_probe', 'returncode': 'timeout', 'detail': 'timeout'})
+
+    def test_preflight_stops_before_the_first_cell(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)/'out'
+            with patch.dict('os.environ', dict(ENV, BENCH_WAP_SSH=HANG, BENCH_WAP_SCRIPT='/tmp/wap_core.py')), \
+                 patch.object(run, 'PROBE_TIMEOUT', 0.5), patch.object(bench, 'binary', side_effect=str), \
+                 patch.object(bench, 'attempt', side_effect=AssertionError), redirect_stdout(io.StringIO()), \
+                 redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(bench.main(['--task', T0, '--harness', 'claude', '--arm', 'playwright', '--execute',
+                                             '--out', str(out)]), 2)
+            self.assertFalse(out.exists())
+        self.assertIn('Site host check `$BENCH_WAP_SSH true` failed: TimeoutExpired (timeout)', err.getvalue())
+
+    @unittest.skipIf(os.name == 'nt', 'POSIX signals')
+    def test_signal_stops_the_run_and_its_children(self):
+        # prepare starts a child and hangs; SIGTERM, or SIGINT inherited as ignored (nohup ... &), must stop the run.
+        body = ('child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])\n'
+                'open(os.environ["FAKE_PIDS"] + ".tmp", "w").write(f"{os.getpid()} {child.pid}")\n'
+                'os.replace(os.environ["FAKE_PIDS"] + ".tmp", os.environ["FAKE_PIDS"])\ntime.sleep(60)\n')
+        ignore_sigint = lambda: signal.signal(signal.SIGINT, signal.SIG_IGN)
+        for sig, preexec in ((signal.SIGTERM, None), (signal.SIGINT, ignore_sigint)):
+            with self.subTest(signal=sig.name), tempfile.TemporaryDirectory() as tmp:
+                out, pids = Path(tmp)/'out', Path(tmp)/'pids'
+                env = {k: v for k, v in os.environ.items() if not k.startswith('BENCH_')}
+                env.update(self._fake_ssh(tmp, body), FAKE_PIDS=str(pids), BENCH_PLAYWRIGHT=sys.executable,
+                           BENCH_CLAUDE=sys.executable)
+                # benchmark.py's main(), without the HTTP site preflight (no real site ports are touched).
+                code = 'import sys, benchmark; benchmark.site_down = lambda sites: None; sys.exit(benchmark.main(sys.argv[1:]))'
+                proc = subprocess.Popen([sys.executable, '-c', code, '--task', T0, '--harness', 'claude', '--arm', 'playwright',
+                                         '--execute', '--out', str(out)], cwd=bench.ROOT.parent,
+                                        env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, preexec_fn=preexec)
+                try:
+                    deadline = time.monotonic() + 30
+                    while not pids.exists() and time.monotonic() < deadline and proc.poll() is None:
+                        time.sleep(0.05)
+                    self.assertTrue(pids.exists(), 'fake prepare did not start')
+                    proc.send_signal(sig)
+                    _, stderr = proc.communicate(timeout=30)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill(); proc.wait()
+                self.assertEqual(proc.returncode, 130, stderr)
+                rows = [json.loads(line) for line in (out/'results.jsonl').read_text().splitlines()]
+                self.assertEqual([(r['arm'], r['status'], r['error']) for r in rows], [('playwright', 'stopped', 'interrupted')])
+                for pid in map(int, pids.read_text().split()):
+                    deadline = time.monotonic() + 5
+                    while self._alive(pid) and time.monotonic() < deadline:
+                        time.sleep(0.05)
+                    self.assertFalse(self._alive(pid), f'fake prepare process {pid} survived')
+
+    @staticmethod
+    def _alive(pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+    def test_main_restores_signal_handlers(self):
+        before = {s: signal.getsignal(s) for s in bench.STOP_SIGNALS}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict('os.environ', ENV), \
+             patch.object(bench, 'binary', side_effect=str), patch.object(bench, 'settings', return_value=nullcontext({})), \
+             patch.object(bench, 'attempt', side_effect=KeyboardInterrupt), redirect_stdout(io.StringIO()), \
+             redirect_stderr(io.StringIO()):
+            self.assertEqual(bench.main(['--task', T0, '--harness', 'claude', '--arm', 'playwright', '--execute',
+                                         '--out', str(Path(tmp)/'out')]), 130)
+            row = json.loads((Path(tmp)/'out/results.jsonl').read_text())
+        self.assertEqual((row['status'], row['error']), ('stopped', 'interrupted'))
+        self.assertEqual({s: signal.getsignal(s) for s in bench.STOP_SIGNALS}, before)
 
     def test_token_accounting(self):
         c = {'type':'result','usage':{'input_tokens':3,'cache_creation_input_tokens':4,'cache_read_input_tokens':5,'output_tokens':6}}

@@ -4,15 +4,18 @@ Arms: Aside, EgoLite, Playwright MCP, Kitsune, mozilla/firefox-mcp and dh1011/fi
 macOS, Linux or Windows; Aside and EgoLite are macOS apps and are left out of the default plan elsewhere.
 """
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+import http.client
 import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent / 'four-way'
@@ -20,12 +23,18 @@ sys.path.insert(0, str(ROOT))
 from framework import family
 from framework.arms import ARMS, MAC_ONLY, binary, config
 from framework.procs import WINDOWS, kill_tree
-from framework.runner import attempt
+from framework.runner import attempt, ssh_probe, step
 
 # Same Claude Code harness and model; only billing differs. API-key cells run first. Codex is not in the matrix.
 MODELS = {'claude-api': 'claude-opus-5-5', 'claude': 'claude-opus-5-5'}
 TASKS = json.loads((ROOT / 'testset/webarena-pro.json').read_text(encoding='utf-8'))
 DEFAULT_ARMS = ARMS if sys.platform == 'darwin' else tuple(a for a in ARMS if a not in MAC_ONLY)
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
+REMOTE_STEPS = ('preflight', 'ssh_probe', 'prepare', 'grade')  # run over BENCH_WAP_SSH when it is set
+# Core's port-mode site URLs (wap_core.py tasks), the ports BENCH_WAP_SSH forwards; the preflight GETs each planned site.
+SITE_URLS = {site: url for task in json.loads((ROOT / 'testset/webarena-pro-pool.json').read_text(encoding='utf-8'))
+             for site, url in task['urls'].items()}
+SITE_TIMEOUT = 10
 
 
 def matrix(tasks=TASKS, arms=None):
@@ -43,11 +52,15 @@ def settings(cell, logs=None):
     """Browser settings for one cell. With logs, keep the private Kitsune bridge and browser logs there."""
     arm = cell['arm']
     if arm in family.ARMS:
-        with family.settings(arm) as server:
+        with ExitStack() as stack:
+            with step('browser_setup'):
+                server = stack.enter_context(family.settings(arm))
             yield server
         return
     if arm != 'kitsune':
-        yield config(arm, cell['browser_mode'])
+        with step('browser_setup'):
+            browser = config(arm, cell['browser_mode'])
+        yield browser
         return
     # Private runtime only for the Kitsune attempt; do not target the user's bridge/profile.
     with tempfile.TemporaryDirectory(prefix='bench-kitsune-') as tmp:
@@ -55,12 +68,13 @@ def settings(cell, logs=None):
         proc = subprocess.Popen([sys.executable, str(ROOT / 'scripts/kitsune_runtime.py'),
                                  os.environ['BENCH_KITSUNE_CHECKOUT'], str(folder)])
         try:
-            deadline = time.monotonic() + 140
-            while not (folder / 'env.json').is_file():
-                if proc.poll() is not None or time.monotonic() > deadline:
-                    raise RuntimeError('private Kitsune bridge/Firefox failed to start')
-                time.sleep(.25)
-            env = json.loads((folder / 'env.json').read_text(encoding='utf-8'))
+            with step('kitsune_runtime'):
+                deadline = time.monotonic() + 140
+                while not (folder / 'env.json').is_file():
+                    if proc.poll() is not None or time.monotonic() > deadline:
+                        raise RuntimeError('private Kitsune bridge/Firefox failed to start')
+                    time.sleep(.25)
+                env = json.loads((folder / 'env.json').read_text(encoding='utf-8'))
             yield {'command': env['BENCH_KITSUNE'], 'env': {k.removeprefix('BENCH_'): env[k] for k in
                    ('BENCH_KITSUNE_HTTP_PORT', 'BENCH_KITSUNE_HOME', 'BENCH_KITSUNE_TOKEN')} | {'KITSUNE_NO_BRIDGE_RESTART': '1'}}
         finally:
@@ -101,6 +115,43 @@ def claude_binary():
     return path
 
 
+def infra(exc):
+    """What results.jsonl may say about an infrastructure error: the step, the return code ('timeout' for a timeout)
+    and a fixed classification. Never the exception text: commands, stdout and stderr can hold storage state and
+    credentials."""
+    out = {'step': getattr(exc, 'step', None)}
+    stderr = ''
+    if isinstance(exc, (subprocess.CalledProcessError, subprocess.TimeoutExpired)):
+        out['returncode'] = 'timeout' if isinstance(exc, subprocess.TimeoutExpired) else exc.returncode
+        stderr = exc.stderr.decode(errors='replace') if isinstance(exc.stderr, bytes) else exc.stderr or ''
+    # Only a call over BENCH_WAP_SSH is classified as a site host problem; stderr is matched, never recorded.
+    remote = bool(os.getenv('BENCH_WAP_SSH')) and out['step'] in REMOTE_STEPS
+    detail = ('http_402_billing' if remote and 'HTTP 402' in stderr else  # gh codespace ssh on a codespace stopped for billing
+              'ssh_unreachable' if remote and out.get('returncode') == 255 else  # ssh's own exit status for its errors
+              'timeout' if out.get('returncode') == 'timeout' else 'unknown')
+    return dict(out, detail=detail)
+
+
+def site_down(sites):
+    """The first of sites whose URL gives no HTTP response (any status counts as up), or None."""
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for site in sites:
+        try:
+            opener.open(SITE_URLS[site], timeout=SITE_TIMEOUT).close()
+        except urllib.error.HTTPError as exc:
+            exc.close()
+        except (OSError, http.client.HTTPException):
+            return site
+    return None
+
+
+def stop_on_signal(signum, frame):
+    """SIGTERM/SIGINT: raise in the main thread so settings() and agent() tear down what they started."""
+    for sig in STOP_SIGNALS:
+        signal.signal(sig, signal.SIG_IGN)  # a repeated signal must not cut that teardown short
+    raise KeyboardInterrupt
+
+
 def kitsune_synced(checkout):
     """Whether the checkout's .venv matches its uv.lock. A stale venv (e.g. without Windows-only psutil) looks like a bug."""
     return subprocess.run(['uv', 'sync', '--locked', '--check', '--directory', checkout], capture_output=True).returncode == 0
@@ -134,7 +185,31 @@ def main(argv=None):
     if 'kitsune' in used and not kitsune_synced(os.environ['BENCH_KITSUNE_CHECKOUT']):
         p.error('BENCH_KITSUNE_CHECKOUT: .venv does not match uv.lock; run `uv sync --locked` there first')
     executables = {h: claude_binary() for h in MODELS}
-    folder = args.out or Path('runs') / time.strftime('%Y%m%d-%H%M%S')
+    # SIGINT too: a run started in the background (nohup ... &) inherits it as ignored.
+    previous = {sig: signal.signal(sig, stop_on_signal) for sig in STOP_SIGNALS}
+    try:
+        return execute(cells, tasks, executables, args.out or Path('runs') / time.strftime('%Y%m%d-%H%M%S'))
+    except KeyboardInterrupt:
+        print('Interrupted; stopped.', file=sys.stderr)
+        return 130
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+
+
+def execute(cells, tasks, executables, folder):
+    # Preflight over BENCH_WAP_SSH: the host answers, then every planned site answers through its forwarded port.
+    try:
+        with step('preflight'):
+            ssh_probe()
+    except Exception as exc:
+        print(f'Site host check `$BENCH_WAP_SSH true` failed: {type(exc).__name__} ({infra(exc)["detail"]}); stopped.',
+              file=sys.stderr)
+        return 2
+    down = os.getenv('BENCH_WAP_SSH') and site_down(sorted({s for c in cells for s in tasks[c['task']]['sites']}))
+    if down:
+        print(f'Site check failed: no HTTP response from {down} at {SITE_URLS[down]}; stopped.', file=sys.stderr)
+        return 2
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     (folder / 'plan.json').write_text(json.dumps(cells, indent=2))
     with (folder / 'results.jsonl').open('x', encoding='utf-8') as out:
@@ -144,10 +219,16 @@ def main(argv=None):
             try:
                 with settings(cell, folder / (log.stem + '-runtime')) as browser:
                     row = attempt(cell, tasks[cell['task']], browser, executables[cell['harness']], log)
+            except KeyboardInterrupt:  # from stop_on_signal(), after the cell's teardown ran
+                out.write(json.dumps(dict(cell, status='stopped', error='interrupted')) + '\n')
+                print(f'Interrupted; stopped. See {folder}', file=sys.stderr)
+                return 130
             except Exception as exc:
                 # Do not leak commands, storage state or credentials. Never count infra errors as task failures.
-                out.write(json.dumps(dict(cell, status='infra_error', error=type(exc).__name__)) + '\n')
-                print(f'Infrastructure failure: {type(exc).__name__}; stopped. See {folder}', file=sys.stderr)
+                detail = infra(exc)
+                out.write(json.dumps(dict(cell, status='infra_error', error=type(exc).__name__, **detail)) + '\n')
+                print(f'Infrastructure failure: {type(exc).__name__} at {detail["step"] or "an unnamed step"} '
+                      f'({detail["detail"]}); stopped. See {folder}', file=sys.stderr)
                 return 2
             out.write(json.dumps(dict(cell, **row, transcript=log.name)) + '\n'); out.flush()
             if row['status'] == 'error' and row['error'] != 'timeout':
