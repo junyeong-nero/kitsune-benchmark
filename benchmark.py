@@ -1,4 +1,4 @@
-"""Plan (default) or execute the serial Claude Opus WebArena-Pro matrix: API key first, then subscription.
+"""Plan (default) or execute the serial Pi WebArena-Pro matrix.
 
 Arms: Aside, EgoLite, Playwright MCP, Kitsune, mozilla/firefox-mcp and dh1011/firefox-mcp. The agent host can be
 macOS, Linux or Windows; Aside and EgoLite are macOS apps and are left out of the default plan elsewhere.
@@ -22,19 +22,20 @@ from framework.arms import ARMS, MAC_ONLY, binary, config
 from framework.procs import WINDOWS, kill_tree
 from framework.runner import attempt
 
-# Same Claude Code harness and model; only billing differs. API-key cells run first. Codex is not in the matrix.
-MODELS = {'claude-api': 'claude-opus-5-5', 'claude': 'claude-opus-5-5'}
+DEFAULT_MODEL = 'claude-opus-5-5'
+MODELS = {'pi': DEFAULT_MODEL}
 TASKS = json.loads((ROOT / 'testset/webarena-pro.json').read_text(encoding='utf-8'))
 DEFAULT_ARMS = ARMS if sys.platform == 'darwin' else tuple(a for a in ARMS if a not in MAC_ONLY)
 
 
-def matrix(tasks=TASKS, arms=None):
+def matrix(tasks=TASKS, arms=None, model=None):
     arms = arms or DEFAULT_ARMS
-    for harness, model in MODELS.items():
+    models = {h: model or default for h, default in MODELS.items()}
+    for harness, chosen in models.items():
         for i, task in enumerate(tasks):
             start = i % len(arms)
             for arm in arms[start:] + arms[:start]:
-                yield dict(harness=harness, model=model, task=task['id'], split=task['split'], arm=arm,
+                yield dict(harness=harness, model=chosen, task=task['id'], split=task['split'], arm=arm,
                            browser_mode='existing-profile' if arm in ('aside', 'egolite') else 'isolated', timeout=600)
 
 
@@ -93,11 +94,11 @@ def audit(runtime, logs):
         print(f'warning: Kitsune audit not saved: {type(exc).__name__}', file=sys.stderr)
 
 
-def claude_binary():
-    path = binary(os.environ.get('BENCH_CLAUDE') or 'claude')
+def pi_binary():
+    path = binary(os.environ.get('BENCH_PI') or 'pi')
     if WINDOWS and Path(path).suffix.lower() in ('.cmd', '.bat'):
         # cmd.exe cuts an argument at its first newline, and the prompt has several.
-        raise ValueError(f'claude resolves to the {path} shim; set BENCH_CLAUDE to the native claude.exe')
+        raise ValueError(f'pi resolves to the {path} shim; set BENCH_PI to a native pi executable')
     return path
 
 
@@ -108,9 +109,10 @@ def kitsune_synced(checkout):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--execute', action='store_true', help='actually reset sites and invoke Claude Code')
-    p.add_argument('--allow-api-billing', action='store_true', help='required to execute claude-api cells (ANTHROPIC_API_KEY)')
+    p.add_argument('--execute', action='store_true', help='actually reset sites and invoke Pi')
     p.add_argument('--out', type=Path, help='new private run directory (default: runs/<timestamp>)')
+    p.add_argument('--model', default=DEFAULT_MODEL,
+                   help='Pi model pattern (provider/id[:thinking], default: %(default)s)')
     p.add_argument('--task', action='append', choices=[t['id'] for t in TASKS],
                    help='only these tasks (repeatable; one task alone is a smoke run)')
     p.add_argument('--harness', action='append', choices=list(MODELS), help='only these agents (repeatable)')
@@ -118,22 +120,19 @@ def main(argv=None):
     args = p.parse_args(argv)
     tasks = {t['id']: t for t in TASKS}
     # Filters keep the full matrix's order, so a subset runs its cells in the published arm rotation.
-    cells = [c for c in matrix() if all(not chosen or c[key] in chosen for key, chosen in
-                                        (('task', args.task), ('harness', args.harness), ('arm', args.arm)))]
+    cells = [c for c in matrix(model=args.model) if all(not chosen or c[key] in chosen for key, chosen in
+                                                        (('task', args.task), ('harness', args.harness), ('arm', args.arm)))]
     if not args.execute:
         print(json.dumps(cells, indent=2)); return 0
-    api = any(c['harness'] == 'claude-api' for c in cells)
-    if api and not args.allow_api_billing:
-        p.error('claude-api cells bill ANTHROPIC_API_KEY; pass --allow-api-billing or --harness claude')
     used = {c['arm'] for c in cells}
     for key in ['BENCH_WAP_CORE'] + (['BENCH_WAP_SCRIPT'] if os.getenv('BENCH_WAP_SSH') else []) \
             + (['BENCH_KITSUNE_CHECKOUT'] if 'kitsune' in used else []) \
-            + (['BENCH_FAMILY_ROOT'] if used & set(family.ARMS) else []) + (['ANTHROPIC_API_KEY'] if api else []):
+            + (['BENCH_FAMILY_ROOT'] if used & set(family.ARMS) else []):
         if not os.getenv(key):
             p.error(f'set {key} first (see README)')
     if 'kitsune' in used and not kitsune_synced(os.environ['BENCH_KITSUNE_CHECKOUT']):
         p.error('BENCH_KITSUNE_CHECKOUT: .venv does not match uv.lock; run `uv sync --locked` there first')
-    executables = {h: claude_binary() for h in MODELS}
+    executables = {h: pi_binary() for h in MODELS}
     folder = args.out or Path('runs') / time.strftime('%Y%m%d-%H%M%S')
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     (folder / 'plan.json').write_text(json.dumps(cells, indent=2))
