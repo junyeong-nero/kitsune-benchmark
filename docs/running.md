@@ -17,10 +17,10 @@ On Windows or Linux the default plan has the four portable arms: **80 attempts**
 
 - **Pool.** WebArena-Pro has 400 tasks on 20 sites. This harness grades only tasks whose every rubric node starts with
   a server-state or exact-answer check: 116 tasks, 85 of them on a single site
-  ([pool](../four-way/testset/webarena-pro-pool.json)). `yt-lite` and `immich` have no such single-site task.
+  ([pool](../testset/webarena-pro-pool.json)). `yt-lite` and `immich` have no such single-site task.
 - **Sample.** Every site gets one task; the two remaining seats go by largest remainder to the sites with the most
   tasks (acidwave and mydrive, 2 each). Tasks within a site are drawn with a fixed seed:
-  `python3 scripts/wap_manifest.py four-way/testset/webarena-pro-pool.json 42f4a076 four-way/testset/webarena-pro.json --sample 20 --seed 20261203`.
+  `python3 scripts/wap_manifest.py testset/webarena-pro-pool.json 42f4a076 testset/webarena-pro.json --sample 20 --seed 20261203`.
   No tool's results were used.
 - **Why it changed.** The first set had 26 tasks on eight sites. In nine runs, 12 passed on every arm every time and
   13 failed on every arm every time; only `wap-077` changed, on the wording of the agent's answer. Eight of the 20
@@ -147,7 +147,7 @@ export BENCH_WAP_SSH="gh codespace ssh -c $CS --" BENCH_WAP_SCRIPT=/tmp/wap_core
 export BENCH_WAP_CORE=/absolute/remote/path/to/webarena-pro-core  # as printed by site_host.sh
 ```
 
-`scripts/forward_sites.sh` copies `four-way/framework/wap_core.py` to `/tmp/wap_core.py` in the Codespace, starts the
+`scripts/forward_sites.sh` copies `framework/wap_core.py` to `/tmp/wap_core.py` in the Codespace, starts the
 SSH forward (`-N -L`) of the 18 site ports in the background and records its PID in `/tmp/forward_sites.$CS.pid`
 (log next to it). Stop it with `kill -- -"$(cat /tmp/forward_sites.$CS.pid)"`.
 
@@ -210,7 +210,7 @@ python3 benchmark.py --execute --model anthropic/claude-opus-5-5:high  # overrid
 - A tool call is not a click: CLI scripts and Kitsune Python calls can batch several operations.
 - `claude-api` and `claude` are reported as separate cohorts, even though the harness is identical.
 
-The [task manifest](../four-way/testset/webarena-pro.json) gives the selection criteria.
+The [task manifest](../testset/webarena-pro.json) gives the selection criteria.
 
 ## Windows agent host
 
@@ -230,7 +230,7 @@ $env:BENCH_KITSUNE_CHECKOUT = "C:\path\to\kitsune"
 
 # Sites in a Codespace (set up as in steps 2-3 above):
 $env:CS = "your-codespace-name"
-Get-Content four-way\framework\wap_core.py | gh codespace ssh -c $env:CS -- 'cat > /tmp/wap_core.py'
+Get-Content framework\wap_core.py | gh codespace ssh -c $env:CS -- 'cat > /tmp/wap_core.py'
 $env:BENCH_WAP_SSH = "gh codespace ssh -c $env:CS --"
 $env:BENCH_WAP_SCRIPT = "/tmp/wap_core.py"
 $env:BENCH_WAP_CORE = "/absolute/remote/path/to/webarena-pro-core"

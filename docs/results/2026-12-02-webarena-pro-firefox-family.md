@@ -20,7 +20,7 @@ their answer, so pass rate does not separate them. Cost does:
 ## Task set
 
 The four-way set was cut from 26 tasks to 13 for this run and from now on
-([manifest](../../four-way/testset/webarena-pro.json)). In nine earlier runs of the 26, 13 tasks failed on every arm
+([manifest](../../testset/webarena-pro.json)). In nine earlier runs of the 26, 13 tasks failed on every arm
 every time and 12 passed on every arm every time. The 13 kept are the 12 that always passed plus `wap-077`, the only
 task whose result ever changed. They cover minerva-lite (4), pipedrive (4), thunderbird (3), flight-search (1) and
 password-manager (1); 7 are from the test split and 6 from dev.

@@ -31,7 +31,7 @@ def login(arm, cookies, origins):
 def firefox():
     """Playwright's Firefox build, the same binary the Kitsune and Playwright arms use."""
     return subprocess.run(['node', '-e', "console.log(require('playwright').firefox.executablePath())"],
-                          cwd=HERE.parents[1], capture_output=True, text=True, check=True).stdout.strip()
+                          cwd=HERE.parent, capture_output=True, text=True, check=True).stdout.strip()
 
 
 def free_port():

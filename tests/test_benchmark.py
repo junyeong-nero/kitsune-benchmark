@@ -55,16 +55,15 @@ class BenchmarkTests(unittest.TestCase):
 
     def test_manifest_is_the_seeded_site_sample_of_the_pool(self):
         import subprocess, sys
-        root = bench.ROOT.parent
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)/'manifest.json'
-            subprocess.run([sys.executable, str(root/'scripts/wap_manifest.py'), str(bench.ROOT/'testset/webarena-pro-pool.json'),
+            subprocess.run([sys.executable, str(bench.ROOT/'scripts/wap_manifest.py'), str(bench.ROOT/'testset/webarena-pro-pool.json'),
                             '42f4a076', str(out), '--sample', '20', '--seed', '20261203'], check=True, capture_output=True)
             self.assertEqual(json.loads(out.read_text(encoding='utf-8')), bench.TASKS)
         self.assertEqual(len({t['sites'][0] for t in bench.TASKS}), 18)
 
     def test_published_four_way_dataset(self):
-        with (bench.ROOT.parent/'docs/results/2026-11-20-webarena-pro-four-way.csv').open() as f:
+        with (bench.ROOT/'docs/results/2026-11-20-webarena-pro-four-way.csv').open() as f:
             rows = list(csv.DictReader(f))
         self.assertEqual(len(rows), 208)
         self.assertEqual(sum(r['status']=='error' for r in rows), 4)
@@ -89,7 +88,7 @@ class BenchmarkTests(unittest.TestCase):
         self.assertIn(f'{kitsune["pass"]}/13, with {kitsune["mean_input_tokens"] / 1000:.0f}k input and '
                       f'{kitsune["mean_tool_calls"]:.1f} calls', ' '.join(fig['notes']))
         svg = figure.render(summaries, fig)
-        self.assertEqual(svg, (bench.ROOT.parent/f'docs/assets/{name}.svg').read_text())
+        self.assertEqual(svg, (bench.ROOT/f'docs/assets/{name}.svg').read_text())
 
     def test_single_task_execution_records_six_cells(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -294,7 +293,7 @@ class BenchmarkTests(unittest.TestCase):
                 # benchmark.py's main(), without the HTTP site preflight (no real site ports are touched).
                 code = 'import sys, benchmark; benchmark.site_down = lambda sites: None; sys.exit(benchmark.main(sys.argv[1:]))'
                 proc = subprocess.Popen([sys.executable, '-c', code, '--task', T0, '--harness', 'pi', '--arm', 'playwright',
-                                         '--execute', '--out', str(out)], cwd=bench.ROOT.parent,
+                                         '--execute', '--out', str(out)], cwd=bench.ROOT,
                                         env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, preexec_fn=preexec)
                 try:
                     deadline = time.monotonic() + 30
@@ -397,7 +396,7 @@ class BenchmarkTests(unittest.TestCase):
                      tokens=dict(input=1000, cached_input=900, output=None), usage_source='partial_stream'),
                 dict(row, task='d', status='error', error='agent_exit_1', agent_seconds=30, tokens=None)]
         line = "claude kitsune {'pass': 1, 'fail': 1, 'timeout': 1, 'error': 1} timeouts: 1 input: %d usage receipts: %d median seconds: 25.0\n"
-        summary = lambda *args: subprocess.run([sys.executable, str(bench.ROOT.parent/'summary.py'), *map(str, args)],
+        summary = lambda *args: subprocess.run([sys.executable, str(bench.ROOT/'summary.py'), *map(str, args)],
                                                check=True, capture_output=True, text=True).stdout
         with tempfile.TemporaryDirectory() as tmp:
             results, exported, old = Path(tmp)/'results.jsonl', Path(tmp)/'metrics.csv', Path(tmp)/'old.csv'
