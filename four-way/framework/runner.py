@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import time
 
-from framework import codex, transcript
+from framework import codex, pi, transcript
 from framework.arms import surface
 from framework.launch import launch
 from framework.procs import GROUP, kill_tree
@@ -40,7 +40,9 @@ def wap_core(*args):
 def agent(harness, executable, model, surfaced, prompt, folder, timeout):
     servers, tools, allow, _ = surfaced
     env = {k: v for k, v in os.environ.items() if k in KEEP | KEEP_WINDOWS}
-    if harness == 'codex':
+    if harness == 'pi':
+        cmd = pi.command(executable, model, servers, env, prompt, folder)
+    elif harness == 'codex':
         cmd = codex.command(executable, model, servers, env, prompt)
     else:
         if harness == 'claude-api':  # API-key billing; the init event's apiKeySource is checked in attempt()
