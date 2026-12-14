@@ -2,15 +2,15 @@
 
 [Documentation index](README.md) · [Project README](../README.md)
 
-`benchmark.py` plans or executes one serial matrix: 20 WebArena-Pro tasks × 6 browser arms × 2 billing modes of
-Claude Code on `claude-opus-5-5`, **240 attempts**. Codex is not in the matrix.
+`benchmark.py` plans or executes one serial matrix: 20 WebArena-Pro tasks × 6 browser arms on Pi
+(`claude-opus-5-5` by default; override with `--model`), **120 attempts**.
 
 | Arms | Where |
 | --- | --- |
 | Aside, EgoLite | macOS agent host only (signed apps) |
 | Playwright MCP, Kitsune, `mozilla/firefox-mcp`, `dh1011/firefox-mcp` | macOS, Windows or Linux agent host |
 
-On Windows or Linux the default plan has the four portable arms: **160 attempts**. The local fixture track
+On Windows or Linux the default plan has the four portable arms: **80 attempts**. The local fixture track
 (`local.py`, 12 loopback pages) was retired on 2026-12-02; its reports stay in [results](results/README.md).
 
 **Task set (2026-12-03): 20 tasks, a sample stratified over 18 sites; 15 test, 5 dev.**
@@ -30,7 +30,7 @@ On Windows or Linux the default plan has the four portable arms: **160 attempts*
   - Playwright MCP, Kitsune, `mozilla` and `dh1011` start signed in on each of the ten sites the first set did not
     use.
 - **First run:** [2026-12-04, six arms](results/2026-12-04-webarena-pro-six-arm-claude.md). Nine tasks passed on every
-  arm, seven on none, and four split; only `wap-204` (Penpot) separated tools.
+  arm, eight on none, and three split; only `wap-204` (Penpot) separated tools.
 - **Expect some failures that are not about the browser tool.** Both acidwave tasks need the content of songs. The
   mattermost task starts as an admin who is in no team (upstream's design).
 - **Aside and EgoLite share one profile across all 18 sites, and cookies belong to the host, not the port.** Other
@@ -38,21 +38,18 @@ On Windows or Linux the default plan has the four portable arms: **160 attempts*
   to Peppermint. Clear the app profile's `localhost` cookies before a run.
 - Reports before 2026-12-03 use the 26 (or, on 2026-12-02, 13 of them).
 
-| Harness | Billing | Order |
-| --- | --- | --- |
-| `claude-api` | `ANTHROPIC_API_KEY` (pay as you go) | first half of the cells |
-| `claude` | claude.ai subscription | second half |
-
-Both harnesses run the same Claude Code command, prompt, tools and timeout; only the credential differs.
-Within each harness the starting arm rotates by task (Aside → EgoLite → Playwright MCP → Kitsune → mozilla → dh1011).
+Each attempt runs `pi --mode json --no-session` in an isolated `--agent-dir` (sharing `auth.json`, `models.json` and
+`models-store.json` from `~/.pi/agent` or `PI_CODING_AGENT_DIR`, while isolating `mcp.json`, settings, extensions and
+skills). MCP arms declare their tools directly (`exposure: "direct"`, `autoEnableCodemode: false`) with built-in tools
+disabled; CLI arms (`aside`, `egolite`) run with `--no-mcp --tools bash`.
+The starting arm rotates by task (Aside → EgoLite → Playwright MCP → Kitsune → mozilla → dh1011).
 
 ## Setup
 
 ### 1. Agent host (macOS; for Windows see [Windows agent host](#windows-agent-host))
 
 - Python 3.10+, Node/npm and `uv`
-- A `claude` CLI signed in to a subscription with access to `claude-opus-5-5`
-- `ANTHROPIC_API_KEY` exported for the `claude-api` cells
+- A `pi` CLI authenticated (via `pi auth login` or provider API key env vars such as `ANTHROPIC_API_KEY`) with access to the chosen `--model`
 - The signed Aside and EgoLite apps, installed and open, with `aside` and `ego-browser` on `PATH`
 
 ```sh
@@ -147,26 +144,21 @@ The runner does not start, pay for or stop a Codespace.
 
 ## Run
 
-Run the two billing modes as separate steps, and check the cost of step 1 before starting step 2.
-
 ```sh
-python3 benchmark.py                                                      # print the plan; no model/browser/site access
-python3 benchmark.py --execute --allow-api-billing --task wap-199 --out runs/smoke  # optional one-task smoke, both billing modes
-python3 benchmark.py --execute --harness claude-api --allow-api-billing   # step 1: API-key cells
-python3 benchmark.py --execute --harness claude                           # step 2: subscription cells
+python3 benchmark.py                                                   # print the plan; no model/browser/site access
+python3 benchmark.py --execute --task wap-199 --out runs/smoke         # optional one-task smoke
+python3 benchmark.py --execute                                         # full matrix on default model (claude-opus-5-5)
+python3 benchmark.py --execute --model anthropic/claude-opus-5-5:high  # override model / thinking level
 ```
 
 `--task`, `--harness` and `--arm` repeat and combine; a subset keeps the full matrix's order.
 `npm run benchmark -- <args>` is equivalent on macOS and Linux.
 
-**Billing guards**
+**Billing and credentials**
 
-- Any plan containing `claude-api` cells refuses to execute without `--allow-api-billing` and `ANTHROPIC_API_KEY`.
-- `claude` cells never receive `ANTHROPIC_API_KEY`; `claude-api` cells never receive `CLAUDE_CODE_OAUTH_TOKEN`.
-- Each cell records Claude Code's `apiKeySource` as `api_key_source`: it must be `ANTHROPIC_API_KEY` for `claude-api`
-  and `none` for `claude`. A mismatch is recorded as `billing_mismatch` and stops the run. The check runs after the
-  attempt, so that one attempt has already been billed.
-- There is no per-attempt spending cap. `cost_usd` is Claude Code's client-side estimate; the Anthropic Console is the billing source.
+- Pi uses credentials from `~/.pi/agent/auth.json` (or `PI_CODING_AGENT_DIR/auth.json`) and forwarded provider env vars
+  (such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`).
+- There is no per-attempt spending cap. `cost_usd` is Pi's client-side estimate summed across assistant turns.
 
 **Output and stopping**
 
@@ -191,6 +183,8 @@ python3 benchmark.py --execute --harness claude                           # step
 
 - Every attempt recreates its sites from seed and signs the assigned browser in **before** the timer starts.
 - Core grades the final server state and/or the `FINAL ANSWER:` value. No credit comes from agent claims or a trajectory judge.
+- A failed rubric node's `cause` names the backend or answer check that failed it. An `llm_judge configuration_error`
+  in the `reason` of older results is expected, not a setup problem: no judge is configured, and it could not award credit.
 - `agent_seconds` excludes setup and grading.
 - `input` includes cache reads; `cached_input` is a subset of it, not additional tokens.
 - A tool call is not a click: CLI scripts and Kitsune Python calls can batch several operations.
@@ -205,9 +199,8 @@ The default plan has Playwright MCP, Kitsune, `mozilla` and `dh1011`. **Only the
 run on Windows** (in the retired local track); the `mozilla` and `dh1011` setup code is written to be portable but is
 untested there. Start with `--arm playwright --arm kitsune`.
 
-Install Claude Code with the native installer (`irm https://claude.ai/install.ps1 | iex`, which puts
-`%USERPROFILE%\.local\bin\claude.exe` on `PATH`), then run `claude` once and `/login`. A Claude Desktop sign-in does
-not sign in the CLI. Install `gh` and sign in for the Codespace connection.
+Install `pi` and authenticate with `pi auth login` (or export the provider API key env var). Install `gh` and sign in
+for the Codespace connection.
 
 ```powershell
 npm ci
@@ -225,11 +218,11 @@ $env:BENCH_WAP_CORE = "/absolute/remote/path/to/webarena-pro-core"
 $fwd = 9401,6001,9201,4801,6101,9001,5101,7301,3101,9301,3001,4601,7001,3201,9101,5201,4701,7101 | ForEach-Object { '-L', "${_}:localhost:${_}" }
 gh codespace ssh -c $env:CS -- -N @fwd
 
-uv run --no-project python benchmark.py --execute --harness claude --arm playwright --arm kitsune --task wap-199  # smoke
-uv run --no-project python benchmark.py --execute --harness claude --arm playwright --arm kitsune
+uv run --no-project python benchmark.py --execute --arm playwright --arm kitsune --task wap-199  # smoke
+uv run --no-project python benchmark.py --execute --arm playwright --arm kitsune
 ```
 
-- If `claude` resolves to an npm `claude.cmd` shim, set `BENCH_CLAUDE` to a `claude.exe`. `cmd.exe` cannot pass
+- If `pi` resolves to a `.cmd` or `.bat` shim, set `BENCH_PI` to a native `pi` executable. `cmd.exe` cannot pass
   the multi-line prompt.
 - A Codespace's `/tmp` is emptied when it restarts: copy `wap_core.py` again, redo the image-store step, restart the
   sites and reapply the egress rules.

@@ -77,7 +77,7 @@ FIGURES = {
         'subtitle': '20 WebArena-Pro tasks on 18 sites · one run, 2026-12-04 · graded by backend state and answers',
         'legend': 'Claude Code · claude-opus-5-5 · subscription',
         'input': (1_500_000, 500_000), 'calls': (80, 20),
-        'finding': ('Pass rate did not rank the tools:', ' 16 of the 20 tasks gave the same result on every tool.',
+        'finding': ('Pass rate did not rank the tools:', ' 17 of the 20 tasks gave the same result on every tool.',
                     'One task separated them, drawing on Penpot\'s canvas: mozilla and EgoLite passed it, and Kitsune scored 0 (its pointer events are synthetic).'),
         'notes': ['Means per attempt; input includes cache. A call is one Claude Code tool call: one MCP call or one Aside/EgoLite CLI command running a',
                   'JavaScript snippet. A Kitsune script or a CLI command can batch actions. One repeat per task. Kitsune 1104bad (0.9.0).',
