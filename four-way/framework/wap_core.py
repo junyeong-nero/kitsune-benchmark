@@ -4,15 +4,18 @@
   prepare TASK_ID DIR        -> reset the task's sites, log in, write DIR/{prepare.json,<site>.json}
   grade TASK_ID DIR ANSWER   -> run the task's evaluation DAG; print {score, success, nodes}
   control DIR [TASK_ID...]   -> negative control: each task (default all), reset and graded with no action, must fail
+                                with the answers 'done' and BAIT
 
 Only tasks whose every rubric node starts with an authoritative backend_state or answer_match check are
-selected, so grading never depends on which browser tool produced the trajectory. Later strategies (UI
-evidence, LLM judge) get no evidence here and cannot award credit; a node a backend check cannot prove fails.
+selected, so grading never depends on which browser tool produced the trajectory. Later strategies (browser
+event, UI evidence, LLM judge) are dropped before grading, so they cannot award credit: the answer reaches Core
+as the last action, which a browser_event regex would match (#170). A node a backend check cannot prove fails.
 """
 from datetime import date
 import json
 from pathlib import Path
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -29,6 +32,8 @@ LIGHT = {'flight-search', 'minerva-lite', 'password-manager', 'pipedrive', 'trav
          'jobportal', 'acidwave', 'mydrive', 'erp-next', 'firefly', 'metabase', 'penpot', 'mattermost', 'notion',
          'nextcloud', 'peppermint'}
 AUTHORITATIVE = {'backend_state', 'answer_match'}
+# Every Tier-1 action_regex of the pool in one answer: wap-079 "(?i)select flight", "(?i)select"; wap-137 "(?i)KIX|osaka".
+BAIT = 'select flight osaka KIX'
 
 
 def _first(node):
@@ -95,26 +100,58 @@ def prepare(task_id, folder):
     return {**start, 'states': {site: json.loads((folder / f'{site}.json').read_text()) for site in task.sites}}
 
 
+def authoritative(ev):
+    """The eval DAG with only backend_state and answer_match strategies in each tiered node."""
+    def keep(node):
+        config = node.get('eval_config') or {}
+        if 'strategies' not in config:
+            return node
+        strategies = [s for s in config['strategies'] if s['type'] in AUTHORITATIVE]
+        return {**node, 'eval_config': {**config, 'strategies': strategies}}
+    return {**ev, 'nodes': [keep(n) for n in ev['nodes']]}
+
+
+def cause(node_type, reason):
+    """The first failed authoritative check in Core's node reason, e.g. "answer_match: must_include missing [...]".
+
+    A tiered reason reads `decided_by=T.. | <reason> | trail=T0:<type>=<verdict>[(<detail>)] [trust=.., source=..] -> ..`;
+    a step carries its detail only when it escalated, otherwise the decided reason is its detail."""
+    if ' | trail=' not in reason:  # a plain node, or a node skipped for a failed dependency
+        return reason if reason.startswith('dependency failed') else f'{node_type}: {reason}'
+    head, trail = reason.rsplit(' | trail=', 1)
+    decided = head.split(' | ', 1)[-1]
+    for step in re.split(r' \[trust=\w+, source=\w+\](?: -> |$)', trail):
+        m = re.match(r'T\d+:(\w+)=(?:FAIL|INCONCLUSIVE|ERR)(?:\((.*)\))?', step, re.S)
+        if m and m[1] in AUTHORITATIVE:
+            return f'{m[1]}: {m[2] or decided}'
+    return reason
+
+
 def grade(task_id, folder, answer):
     _, task = subset()[task_id]
     start = json.loads((Path(folder) / 'prepare.json').read_text())
-    ev = task.raw_task['eval']
+    dag = parse_eval_dag(authoritative(task.raw_task['eval']))
+    # answer_match reads the answer from last_action; with Tier-1 strategies dropped nothing else does.
     context = EvalContext(task_config=task.raw_task, last_action=f'send_msg_to_user({json.dumps(answer)})',
                           chat_messages=[{'role': 'assistant', 'message': answer}],
                           task_start_date=date.fromisoformat(start['task_start_date']),
                           task_start_time_ms=start['task_start_time_ms'])
-    score, details = DAGEvaluator(parse_eval_dag(ev)).evaluate(context)
-    nodes = [{'id': k, 'passed': v.get('passed'), 'reason': str(v.get('reason', ''))[:400]} for k, v in details.items()]
+    score, details = DAGEvaluator(dag).evaluate(context)
+    types = {n.id: n.type for n in dag.nodes}
+    nodes = [{'id': k, 'passed': v.get('passed'), 'reason': str(v.get('reason', ''))[:400],
+              'cause': None if v.get('passed') else cause(types[k], str(v.get('reason', '')))[:400]}
+             for k, v in details.items()]
     return {'score': score, 'success': score >= 1.0, 'nodes': nodes}
 
 
 def control(folder, *task_ids):
+    """Each task reset and graded with no action, answering 'done' and BAIT: neither may pass."""
     out = {}
     for task_id in task_ids or subset():
         prepare(task_id, Path(folder) / task_id)
-        result = grade(task_id, Path(folder) / task_id, 'done')
-        out[task_id] = {'score': result['score'], 'success': result['success']}
-    return {'ok': not any(r['success'] for r in out.values()), 'tasks': out}
+        results = {answer: grade(task_id, Path(folder) / task_id, answer) for answer in ('done', BAIT)}
+        out[task_id] = {answer: {'score': r['score'], 'success': r['success']} for answer, r in results.items()}
+    return {'ok': not any(r['success'] for t in out.values() for r in t.values()), 'tasks': out}
 
 
 if __name__ == '__main__':
