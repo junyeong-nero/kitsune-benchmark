@@ -6,6 +6,7 @@ groups of rows, each from one report's CSV and one harness, restricted to the ta
 position comes from the grid constants below, so columns, rows and bars stay aligned. FIGURES holds each figure's
 groups, text and axis ranges. A figure may leave cells out: `excluded` drops (arm, task) cells that were not graded,
 and `cost_exclude` keeps tasks out of the input and call means of every arm (a timeout has no usage receipt).
+Rows with `usage_source` partial_stream (summed from a stream without a result event) stay out of those means too.
 
 Usage: python3 four-way/scripts/figure.py docs/assets/<figure>.svg --figure <figure>
 """
@@ -77,7 +78,7 @@ FIGURES = {
         'subtitle': '20 WebArena-Pro tasks on 18 sites · one run, 2026-12-04 · graded by backend state and answers',
         'legend': 'Claude Code · claude-opus-5-5 · subscription',
         'input': (1_500_000, 500_000), 'calls': (80, 20),
-        'finding': ('Pass rate did not rank the tools:', ' 16 of the 20 tasks gave the same result on every tool.',
+        'finding': ('Pass rate did not rank the tools:', ' 17 of the 20 tasks gave the same result on every tool.',
                     'One task separated them, drawing on Penpot\'s canvas: mozilla and EgoLite passed it, and Kitsune scored 0 (its pointer events are synthetic).'),
         'notes': ['Means per attempt; input includes cache. A call is one Claude Code tool call: one MCP call or one Aside/EgoLite CLI command running a',
                   'JavaScript snippet. A Kitsune script or a CLI command can batch actions. One repeat per task. Kitsune 1104bad (0.9.0).',
@@ -114,7 +115,7 @@ def summarize(rows, harness, tasks=None, excluded=(), cost_exclude=()):
             groups[r['arm']].append(r)
     out = {}
     for arm, g in groups.items():
-        cost = [r for r in g if r['task'] not in cost_exclude]
+        cost = [r for r in g if r['task'] not in cost_exclude and r.get('usage_source') != 'partial_stream']
         out[arm] = {'attempts': len(g), 'pass': sum(r['status'] == 'pass' for r in g),
                     'mean_input_tokens': sum(int(r['input']) for r in cost) / len(cost),
                     'mean_tool_calls': sum(int(r['tool_calls']) for r in cost) / len(cost)}
