@@ -167,6 +167,9 @@ python3 benchmark.py --execute --model anthropic/claude-opus-5-5:high  # overrid
 - Each Kitsune attempt keeps `<attempt>-runtime/` next to its transcript: `bridge.log`, `firefox.log` and
   `audit.json` (the bridge's command audit, without typed values or secrets). Start there when a Kitsune cell fails.
 - A graded failure or a 600-second agent timeout does not stop the matrix.
+- A Claude cell without a `result` event (a timeout or an agent crash) has its `tokens` summed from the stream's API
+  requests, with `output` and `cost_usd` empty and `usage_source: partial_stream`. `summary.py` counts timeouts apart
+  from other errors and leaves partial usage out of input and receipts unless given `--include-partial-usage`.
 - Infrastructure errors, other agent errors and `billing_mismatch` **stop** it for inspection. Never read a partial run as failures.
 - **To stop a run**, also one started in the background (`nohup … &`), send SIGTERM: `kill <benchmark.py pid>`.
   The current cell's browser runtime and agent are torn down, `results.jsonl` ends with a `stopped` row and the exit

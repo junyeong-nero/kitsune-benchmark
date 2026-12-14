@@ -6,13 +6,20 @@ import json
 from pathlib import Path
 from statistics import median
 
-FIELDS = ('harness','model','split','task','arm','status','score','agent_seconds','tool_calls','tool_errors','input','cached_input','output')
+FIELDS = ('harness','model','split','task','arm','status','score','agent_seconds','tool_calls','tool_errors','input','cached_input','output',
+          'error','usage_source')  # the last two are absent from CSVs exported before #174/#175
+TOKENS = ('input','cached_input','output')
 
 
 def metrics(row):
     tokens = row.get('tokens') or {}
     return {**{k: row.get(k) for k in FIELDS[:9]}, 'tool_errors': len(row.get('tool_errors') or []),
-            **{k: tokens.get(k) for k in FIELDS[-3:]}}
+            **{k: tokens.get(k) for k in TOKENS}, 'error': row.get('error'), 'usage_source': row.get('usage_source')}
+
+
+def outcome(row):
+    """The status, with a timeout (status 'error', error 'timeout') counted apart from other errors."""
+    return 'timeout' if row['status'] == 'error' and row.get('error') == 'timeout' else row['status']
 
 
 def export(rows, path):
@@ -24,6 +31,8 @@ def export(rows, path):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('source', type=Path); p.add_argument('--csv', type=Path)
+    p.add_argument('--include-partial-usage', action='store_true',
+                   help='count usage summed from the stream of a cell without a result event (a timeout) in input and receipts')
     args = p.parse_args()
     if args.source.suffix == '.csv':
         if args.csv: p.error('--csv requires a results.jsonl source')
@@ -36,8 +45,13 @@ def main():
     for r in rows: groups[r['harness'], r['arm']].append(r)
     for key, group in groups.items():
         times = [float(r['agent_seconds']) for r in group if r['agent_seconds'] not in ('', None)]
-        print(*key, dict(Counter(r['status'] for r in group)), 'input:', sum(int(r['input'] or 0) for r in group),
-              'usage receipts:', sum(r['input'] not in ('', None) for r in group), 'median seconds:', median(times) if times else '-')
+        usage = [r for r in group if r['input'] not in ('', None)
+                 and (args.include_partial_usage or r.get('usage_source') != 'partial_stream')]
+        outcomes = Counter(map(outcome, group))
+        known = 'error' in group[0]  # a CSV exported before the error column cannot tell a timeout from an error
+        print(*key, dict(outcomes), 'timeouts:', outcomes['timeout'] if known else '-',
+              'input:', sum(int(r['input']) for r in usage), 'usage receipts:', len(usage),
+              'median seconds:', median(times) if times else '-')
 
 
 if __name__ == '__main__': main()
