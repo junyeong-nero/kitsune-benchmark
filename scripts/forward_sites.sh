@@ -11,7 +11,7 @@ LOG_FILE="/tmp/forward_sites.$CS.log"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
 # `gh codespace cp` fails on a remote /tmp path, hence the ssh ... cat copy.
-gh codespace ssh -c "$CS" -- 'cat > /tmp/wap_core.py' < "$REPO/four-way/framework/wap_core.py"
+gh codespace ssh -c "$CS" -- 'cat > /tmp/wap_core.py' < "$REPO/framework/wap_core.py"
 
 if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
   echo "forward already running: PID $(cat "$PID_FILE") ($PID_FILE)"

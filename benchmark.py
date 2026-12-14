@@ -18,7 +18,7 @@ import time
 import urllib.error
 import urllib.request
 
-ROOT = Path(__file__).resolve().parent / 'four-way'
+ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from framework import family
 from framework.arms import ARMS, MAC_ONLY, binary, config
@@ -60,7 +60,7 @@ def settings(cell, logs=None):
         return
     if arm != 'kitsune':
         with step('browser_setup'):
-            browser = config(arm, cell['browser_mode'])
+            browser = config(arm)
         yield browser
         return
     # Private runtime only for the Kitsune attempt; do not target the user's bridge/profile.

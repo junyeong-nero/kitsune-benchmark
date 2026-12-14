@@ -12,5 +12,5 @@ including `/tmp/mcp158/...` or another path a benchmark also uses, so the comman
 - Clean up only the processes you started: stop runtimes through their own teardown, or by the PID or private
   `KITSUNE_HOME/bridge.pid` that your run recorded.
 - Every Kitsune MCP server or Python client a benchmark starts must use a private `KITSUNE_HOME`, ports other than
-  47651/47652 and its own token (see `four-way/scripts/kitsune_runtime.py`, `scripts/mcp_tools_cost.py`). A Kitsune
+  47651/47652 and its own token (see `scripts/kitsune_runtime.py`, `scripts/mcp_tools_cost.py`). A Kitsune
   server started with default settings replaces the operator's bridge when its build differs.

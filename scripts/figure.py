@@ -8,7 +8,7 @@ groups, text and axis ranges. A figure may leave cells out: `excluded` drops (ar
 and `cost_exclude` keeps tasks out of the input and call means of every arm (a timeout has no usage receipt).
 Rows with `usage_source` partial_stream (summed from a stream without a result event) stay out of those means too.
 
-Usage: python3 four-way/scripts/figure.py docs/assets/<figure>.svg --figure <figure>
+Usage: python3 scripts/figure.py docs/assets/<figure>.svg --figure <figure>
 """
 import argparse
 from collections import defaultdict
@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 
 ICONS = Path(__file__).resolve().parents[1] / 'figure-icons'
-RESULTS = Path(__file__).resolve().parents[2] / 'docs/results'
+RESULTS = Path(__file__).resolve().parents[1] / 'docs/results'
 W = 1200
 LEFT, RIGHT = 48, 1152
 

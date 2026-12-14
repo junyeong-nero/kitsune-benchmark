@@ -16,8 +16,8 @@ import sys
 import time
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'four-way'))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 from framework.procs import GROUP, kill_tree, venv_exe
 WS_SETTING = "const WS_URL = 'ws://127.0.0.1:47652';"
 

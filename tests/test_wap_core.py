@@ -30,7 +30,7 @@ def walk(value):
 class WapCoreGradingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        spec = importlib.util.spec_from_file_location('wap_core', ROOT / 'four-way/framework/wap_core.py')
+        spec = importlib.util.spec_from_file_location('wap_core', ROOT / 'framework/wap_core.py')
         cls.core = importlib.util.module_from_spec(spec); spec.loader.exec_module(cls.core)
         cls.pool = cls.core.subset()
         logging.disable(logging.CRITICAL)  # Core logs each refused connection with its traceback
@@ -44,7 +44,7 @@ class WapCoreGradingTests(unittest.TestCase):
             return self.core.grade(task_id, tmp, answer)
 
     def test_pool_is_the_published_pool(self):
-        pool = json.loads((ROOT / 'four-way/testset/webarena-pro-pool.json').read_text(encoding='utf-8'))
+        pool = json.loads((ROOT / 'testset/webarena-pro-pool.json').read_text(encoding='utf-8'))
         self.assertEqual(sorted(self.pool), sorted(t['task_id'] for t in pool))
         self.assertEqual(len(self.pool), 116)
 

@@ -1,9 +1,9 @@
-"""Write the task manifest (four-way/testset/webarena-pro.json) from the tasks the harness can grade.
+"""Write the task manifest (testset/webarena-pro.json) from the tasks the harness can grade.
 
 Usage: python3 scripts/wap_manifest.py POOL COMMIT OUT TASK_ID [TASK_ID...]
        python3 scripts/wap_manifest.py POOL COMMIT OUT --sample N [--seed SEED] [--skip-site SITE ...]
 
-POOL is the JSON that `four-way/framework/wap_core.py tasks` prints on the site host: every task whose rubric nodes
+POOL is the JSON that `framework/wap_core.py tasks` prints on the site host: every task whose rubric nodes
 all start with a backend_state or answer_match check, on the sites that host runs.
 
 --sample draws a subset stratified by site from the single-site tasks, without looking at any tool's results:
