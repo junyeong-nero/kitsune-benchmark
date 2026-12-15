@@ -2,15 +2,15 @@
 
 [Documentation index](README.md) · [Project README](../README.md)
 
-`benchmark.py` plans or executes one serial matrix: 20 WebArena-Pro tasks × 6 browser arms on Pi
-(`claude-opus-5-5` by default; override with `--model`), **120 attempts**.
+`benchmark.py` plans or executes one serial matrix: 20 WebArena-Pro tasks × 7 browser arms on Pi
+(`claude-opus-5-5` by default; override with `--model`), **140 attempts**.
 
 | Arms | Where |
 | --- | --- |
 | Aside, EgoLite | macOS agent host only (signed apps) |
-| Playwright MCP, Kitsune, `mozilla/firefox-mcp`, `dh1011/firefox-mcp` | macOS, Windows or Linux agent host |
+| Playwright MCP, Kitsune, Chrome DevTools MCP, `mozilla/firefox-mcp`, `dh1011/firefox-mcp` | macOS, Windows or Linux agent host |
 
-On Windows or Linux the default plan has the four portable arms: **80 attempts**. The local fixture track
+On Windows or Linux the default plan has the five portable arms: **100 attempts**. The local fixture track
 (`local.py`, 12 loopback pages) was retired on 2026-12-02; its reports stay in [results](results/README.md).
 
 **Task set (2026-12-03): 20 tasks, a sample stratified over 18 sites; 15 test, 5 dev.**
@@ -42,7 +42,7 @@ Each attempt runs `pi --mode json --no-session` in an isolated `--agent-dir` (sh
 `models-store.json` from `~/.pi/agent` or `PI_CODING_AGENT_DIR`, while isolating `mcp.json`, settings, extensions and
 skills). MCP arms declare their tools directly (`exposure: "direct"`, `autoEnableCodemode: false`) with built-in tools
 disabled; CLI arms (`aside`, `egolite`) run with `--no-mcp --tools bash`.
-The starting arm rotates by task (Aside → EgoLite → Playwright MCP → Kitsune → mozilla → dh1011).
+The starting arm rotates by task (Aside → EgoLite → Playwright MCP → Kitsune → mozilla → dh1011 → Chrome DevTools MCP).
 
 ## Setup
 
@@ -71,6 +71,9 @@ git clone https://github.com/dh1011/firefox-mcp dh1011_firefox-mcp && (cd dh1011
   `ready <sha>` for each Kitsune cell.
 - Before any Kitsune cell runs, `benchmark.py` checks `uv sync --locked --check` on the checkout and stops on a stale
   `.venv`.
+- `chrome-devtools` runs an isolated headless Chrome (`--headless=new`, temporary user-data-dir; override binary with
+  `BENCH_CHROME`), injects WebArena-Pro cookies and `localStorage` over CDP, and attaches `chrome-devtools-mcp` via
+  `--browserUrl`.
 - `mozilla` and `dh1011` run in Playwright's Firefox on a throwaway profile, which the runner starts and signs in over
   WebDriver BiDi. `mozilla` attaches to it with `--connect-existing`; the `dh1011` extension is installed temporarily
   and paired by the runner.

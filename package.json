@@ -8,7 +8,8 @@
     "setup:firefox": "PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright install firefox"
   },
   "dependencies": {
-    "@playwright/mcp": "0.0.83",
+    "@playwright/mcp": "0.0.87",
+    "chrome-devtools-mcp": "1.16.0",
     "web-ext": "10.8.0"
   }
 }
