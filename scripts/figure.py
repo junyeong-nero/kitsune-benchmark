@@ -111,6 +111,29 @@ FIGURES = {
                   'Aside is 8 of 17: sign-in failed on wap-227 (shared localhost cookie). wap-057 (firefly) and wap-171 (nextcloud) excluded: arm64 Rosetta PHP segfault.',
                   'Sites ran locally in Colima (macOS arm64); grading uses backend state and exact answers (no LLM judge).'],
     },
+    '2026-12-16-webarena-pro-grouped': {
+        'title': 'WebArena-Pro, 18 tasks on 16 sites (Pi / claude-opus-5-5): Kitsune, Chrome DevTools MCP, Playwright MCP, '
+                 'mozilla/firefox-mcp, Aside and EgoLite (2026-12-15 to 2026-12-16)',
+        'groups': [
+            ('2026-12-16-webarena-pro-six-arm-pi-opus.csv', 'pi', ['kitsune', 'chrome-devtools', 'playwright', 'mozilla'],
+             'MCP SERVERS', 'headless browser, a fresh profile per attempt'),
+            ('2026-12-16-webarena-pro-six-arm-pi-opus.csv', 'pi', ['aside', 'egolite'],
+             'AGENTIC BROWSERS', 'the same run · their own Chromium apps on an existing profile'),
+        ],
+        'excluded': {('aside', 'wap-227')}, 'include_partial': True,
+        'tag': 'KITSUNE BENCHMARK / WEBARENA-PRO',
+        'headline': '8 to 10 of 18 passed. Up to 15.4× on input.',
+        'subtitle': '18 WebArena-Pro tasks on 16 sites · Pi + claude-opus-5-5 · graded by backend state and answers',
+        'legend': 'Pi 1.10.0 · claude-opus-5-5 (thinking medium) · MCP direct',
+        'input': (3_500_000, 1_000_000), 'calls': (120, 40),
+        'finding': ('The Neon split held on Opus:', ' code-execution tools used 222k–325k input/attempt; single-action MCP servers 952k–3,417k.',
+                    'Pass rate converged (8–10 of 18 on every tool). Five tools passed Penpot (wap-204); mozilla timed out on it.'),
+        'notes': ['Means per attempt across all graded cells; input includes cache. Kitsune 0.9.1 (851b0d4), Chrome DevTools MCP 1.16.0, Playwright MCP 0.0.87,',
+                  'mozilla/firefox-mcp 0.11.2 (cd3bc80), Aside 2.26.1213, EgoLite 0.6.4.33: the pins of the 2026-12-15 Neon run. One repeat; 600 s per cell.',
+                  'Timeout cells (EgoLite 1, Playwright 1, mozilla 1) include Pi partial-stream usage up to cutoff; excluding them: mozilla 2,942k, Playwright 955k, EgoLite 314k.',
+                  'Aside is 8 of 17: sign-in failed on wap-227 (shared localhost cookie). wap-057 (firefly) and wap-171 (nextcloud) excluded: arm64 Rosetta PHP segfault.',
+                  'Sites ran locally in Colima (macOS arm64); grading uses backend state and exact answers (no LLM judge).'],
+    },
 }
 
 
