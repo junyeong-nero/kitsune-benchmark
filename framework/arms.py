@@ -11,13 +11,64 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from uuid import uuid4
 
 from framework import family
 
-ARMS = ('aside', 'egolite', 'playwright', 'kitsune') + family.ARMS
+ARMS = ('aside', 'egolite', 'playwright', 'kitsune') + family.ARMS + ('chrome-devtools',)
 MAC_ONLY = ('aside', 'egolite')  # signed macOS apps
+
+
+def chrome_binary():
+    candidates = [os.environ.get('BENCH_CHROME')] if os.environ.get('BENCH_CHROME') else [
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        shutil.which('google-chrome'), shutil.which('chromium'), shutil.which('chromium-browser'),
+    ]
+    for path in candidates:
+        if path and Path(path).is_file():
+            return str(Path(path).absolute())
+    raise ValueError('Missing Chrome executable (set BENCH_CHROME or install Google Chrome)')
+
+
+@contextmanager
+def chrome_devtools():
+    """Isolated headless Chrome driven by chrome-devtools-mcp over --browserUrl (allows CDP pre-login)."""
+    import urllib.request
+    root = Path(__file__).resolve().parents[1]
+    script = root / 'node_modules/chrome-devtools-mcp/out/Default/gen/src/bin/chrome-devtools-mcp.js'
+    if not script.is_file():
+        raise ValueError(f'Missing chrome-devtools-mcp entrypoint: {script}')
+    port = family.free_port()
+    with tempfile.TemporaryDirectory(prefix='bench-chrome-devtools-', ignore_cleanup_errors=True) as tmp:
+        proc = subprocess.Popen(
+            [chrome_binary(), '--headless=new', '--no-first-run', '--no-default-browser-check',
+             '--disable-background-networking', '--window-size=1280,720',
+             f'--user-data-dir={Path(tmp) / "profile"}', f'--remote-debugging-port={port}', 'about:blank'],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            deadline = time.monotonic() + 30
+            while True:
+                try:
+                    with opener.open(f'http://127.0.0.1:{port}/json/version', timeout=2) as r:
+                        if r.status == 200:
+                            break
+                except OSError:
+                    if proc.poll() is not None or time.monotonic() > deadline:
+                        raise RuntimeError('isolated headless Chrome failed to start')
+                    time.sleep(0.2)
+            yield {'command': binary('node'), 'args': [
+                str(script), '--browserUrl', f'http://127.0.0.1:{port}', '--no-usage-statistics']}
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=5)
 
 
 def binary(name):
@@ -93,6 +144,46 @@ def pre_login(arm, settings, folder, login):
         return {**settings, 'args': [*settings.get('args', []), '--storage-state', str(merged)]}
     if arm in family.ARMS:
         family.login(arm, [c for _, c in _cookies(login)], _origins(login))
+    if arm == 'chrome-devtools':
+        url = settings['args'][settings['args'].index('--browserUrl') + 1]
+        cookies = [{k: c[k] for k in ('name', 'value', 'domain', 'path', 'httpOnly', 'secure')}
+                   | ({'sameSite': c['sameSite']} if c.get('sameSite') != 'None' or c.get('secure') else {})
+                   | ({'expires': c['expires']} if c.get('expires', -1) > 0 else {}) for _, c in _cookies(login)]
+        cdp_js = (
+            'const [base, cookies, origins] = JSON.parse(require("fs").readFileSync(0, "utf8"));\n'
+            '(async () => {\n'
+            '  const pages = await (await fetch(base + "/json/list")).json();\n'
+            '  const page = pages.find(p => p.type === "page" && p.webSocketDebuggerUrl);\n'
+            '  if (!page) throw new Error("No page target");\n'
+            '  const ws = new WebSocket(page.webSocketDebuggerUrl);\n'
+            '  await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = fail; });\n'
+            '  let id = 1; const pending = new Map(); const listeners = [];\n'
+            '  ws.onmessage = (e) => { const m = JSON.parse(e.data);\n'
+            '    if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }\n'
+            '    else if (m.method) { for (const fn of [...listeners]) fn(m); } };\n'
+            '  const send = (method, params = {}) => new Promise((ok, fail) => {\n'
+            '    const n = id++; pending.set(n, (m) => m.error ? fail(new Error(method + ": " + m.error.message)) : ok(m.result));\n'
+            '    ws.send(JSON.stringify({ id: n, method, params }));\n'
+            '  });\n'
+            '  await send("Page.enable");\n'
+            '  for (const c of cookies) {\n'
+            '    const r = await send("Network.setCookie", c);\n'
+            '    if (!r.success) throw new Error("Cookie rejected: " + c.name);\n'
+            '  }\n'
+            '  for (const o of origins) {\n'
+            '    const loaded = new Promise(ok => { const fn = (m) => { if (m.method === "Page.loadEventFired") { listeners.splice(listeners.indexOf(fn), 1); ok(); } }; listeners.push(fn); });\n'
+            '    await send("Page.navigate", { url: o.origin });\n'
+            '    await Promise.race([loaded, new Promise(ok => setTimeout(ok, 15000))]);\n'
+            '    const expr = "for (const [k, v] of " + JSON.stringify(o.localStorage.map(i => [i.name, i.value])) + ") localStorage.setItem(k, v); 1";\n'
+            '    await send("Runtime.evaluate", { expression: expr });\n'
+            '  }\n'
+            '  if (origins.length) await send("Page.navigate", { url: "about:blank" });\n'
+            '  ws.close();\n'
+            '})().catch(e => { console.error(e); process.exit(1); });\n'
+        )
+        subprocess.run([binary('node'), '-e', cdp_js],
+                       input=json.dumps([url, cookies, _origins(login)]),
+                       text=True, capture_output=True, check=True, timeout=120)
     if arm == 'kitsune':
         # new_tab without its load wait: on penpot that wait sometimes times out although the page has loaded.
         code = ('import json, sys, time, kitsune\nb = kitsune.connect()\ncookies, origins = json.load(sys.stdin)\n'

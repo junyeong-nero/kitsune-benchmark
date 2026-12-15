@@ -5,10 +5,10 @@ sites actually received, not the agent's reply.
 
 | | |
 | --- | --- |
-| **Tools (arms)** | Four-way: Aside CLI REPL · EgoLite CLI · Playwright MCP · Kitsune MCP. Other Firefox MCP servers: `mozilla/firefox-mcp` · `dh1011/firefox-mcp` |
+| **Tools (arms)** | Four-way: Aside CLI REPL · EgoLite CLI · Playwright MCP · Kitsune MCP. DevTools & other Firefox MCP servers: Chrome DevTools MCP · `mozilla/firefox-mcp` · `dh1011/firefox-mcp` |
 | **Agent** | Pi (`pi --mode json`) on `claude-opus-5-5` (override with `--model provider/id[:thinking]`) |
 | **Tasks** | 20 WebArena-Pro tasks, a sample stratified over 18 sites (15 test, 5 dev), set on 2026-12-03 |
-| **Total** | 20 × 6 = **120 attempts** on macOS; 20 × 4 = **80** on Windows or Linux (no Aside or EgoLite) |
+| **Total** | 20 × 7 = **140 attempts** on macOS; 20 × 5 = **100** on Windows or Linux (no Aside or EgoLite) |
 | **Hosts** | Agent host: macOS, Windows or Linux. Site host: Linux with Docker |
 
 Attempts run serially and the starting arm rotates by task. Codex is not in the matrix. The separate local fixture
@@ -33,7 +33,36 @@ Offline tests: `python3 -m unittest discover -s tests -v`. Grading tests need Co
 
 ## Results
 
-### Six arms, 20 tasks on 18 sites (latest)
+### Six arms on Pi (`antigravity-gemini-4-neon`), 18 tasks on 16 sites (latest)
+
+[2026-12-15](docs/results/2026-12-15-webarena-pro-six-arm-pi-neon.md), 108 attempts across two days (`kitsune` 0.9.1
+`851b0d4` on [2026-12-14](docs/results/2026-12-14-kitsune-0.9.1-pi-neon.md); five updated arms on 2026-12-15),
+`pi 1.10.0` with `google/antigravity-gemini-4-neon` on local Colima (`wap-057` and `wap-171` excluded for arm64
+Rosetta PHP segfaults).
+
+[![WebArena-Pro, 18 tasks on 16 sites, Pi + antigravity-gemini-4-neon. MCP servers: Kitsune 10/18, 215k input and 17.0 calls per attempt; Chrome DevTools 9/18, 1,428k, 33.6; Playwright MCP 9/18, 1,460k, 44.1; mozilla/firefox-mcp 7/18, 1,501k, 62.1. Agentic browsers: Aside 8/17, 294k, 13.9; EgoLite 10/18, 547k, 17.4.](docs/assets/2026-12-15-webarena-pro-grouped.svg)](docs/results/2026-12-15-webarena-pro-six-arm-pi-neon.md)
+
+| Tool | Passed | Timeouts | Mean calls | Mean input | Input, 17 common tasks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **Kitsune MCP `0.9.1` (`851b0d4`)** | **10/18** | **0** | 17.0 | **215k** | **3,795k (1.00×)** |
+| EgoLite `0.6.4.33` | **10/18** | **0** | 17.4 | 547k | 9,640k (2.54×) |
+| Aside `2.26.1213` | 8/17 | **0** | **13.9** | 294k | 4,996k (1.32×) |
+| Chrome DevTools MCP `1.16.0` | 9/18 | **0** | 33.6 | 1,428k | 24,771k (6.53×) |
+| Playwright MCP `0.0.87` | 9/18 | 1 | 44.1 | 1,460k | 25,853k (6.81×) |
+| `mozilla/firefox-mcp` `0.11.2` (`cd3bc80`) | 7/18 | 4 | 62.1 | 1,501k | 26,000k (6.85×) |
+
+- **Pass rate:** Kitsune and EgoLite tied at 10/18 with 0 timeouts. Only Kitsune (26 calls, 465k) and Playwright MCP
+  (79 calls, 3,434k) passed `wap-204` (Penpot canvas), reversing Kitsune `0.9.0`'s 0-score on 2026-12-04. Only EgoLite
+  passed `wap-193` (Notion).
+- **Cost & calls:** Code-execution tools averaged 13.9–17.4 calls/task and 215k–547k input/attempt; single-action MCP
+  servers averaged 33.6–62.1 calls and 1,428k–1,501k input (**6.5×–6.9×** Kitsune on the 17 common tasks; **3.3×–5.1×**
+  on the 5 tasks every arm passed). Chrome DevTools MCP had the lowest tool-error rate (1.0%) but the largest per-call
+  input (42.5k vs Kitsune's 12.6k).
+- **Timeout accounting & exclusions:** Timeout cells (Playwright 1, mozilla 4) include Pi `partial_stream` usage up to
+  the 600 s cutoff (excluding them: Playwright 1,220k across 17 cells, mozilla 1,168k across 14). Aside excludes
+  `wap-227` (`sign_in` failure from a shared `localhost` cookie).
+
+### Six arms on Claude Code, 20 tasks on 18 sites (2026-12-04)
 
 [2026-12-04](docs/results/2026-12-04-webarena-pro-six-arm-claude.md), the first run of the 20-task set, `claude`
 subscription, 120 attempts. Kitsune is `1104bad`, the 0.9.0 release.

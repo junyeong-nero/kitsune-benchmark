@@ -21,7 +21,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from framework import family
-from framework.arms import ARMS, MAC_ONLY, binary, config
+from framework.arms import ARMS, MAC_ONLY, binary, chrome_devtools, config
 from framework.procs import WINDOWS, kill_tree
 from framework.runner import attempt, ssh_probe, step
 
@@ -56,6 +56,12 @@ def settings(cell, logs=None):
         with ExitStack() as stack:
             with step('browser_setup'):
                 server = stack.enter_context(family.settings(arm))
+            yield server
+        return
+    if arm == 'chrome-devtools':
+        with ExitStack() as stack:
+            with step('browser_setup'):
+                server = stack.enter_context(chrome_devtools())
             yield server
         return
     if arm != 'kitsune':

@@ -33,6 +33,7 @@ BAR_H = 20
 
 ARMS = {  # key: name, mode, color
     'kitsune': ('Kitsune', 'Python scripts · extension', 'url(#fox)'),
+    'chrome-devtools': ('Chrome DevTools', '37 tools · Chrome CDP', '#d4b5e6'),
     'playwright': ('Playwright MCP', '25 tools · Playwright', '#e7d9bd'),
     'mozilla': ('mozilla/firefox-mcp', '37 tools · WebDriver BiDi', '#86b9a8'),
     'aside': ('Aside', 'JavaScript via CLI · Aside app', '#c6dcb0'),
@@ -86,6 +87,30 @@ FIGURES = {
                   'Aside is 9 of 19: the harness could not sign it in for one task. Aside and EgoLite ran on a shared profile with a Korean UI on two sites.',
                   'The 20 are a sample by site, drawn without any tool\'s results. No LLM judge: not comparable to the paper.'],
     },
+    '2026-12-15-webarena-pro-grouped': {
+        'title': 'WebArena-Pro, 18 tasks on 16 sites (Pi / antigravity-gemini-4-neon): Kitsune (2026-12-14); '
+                 'Chrome DevTools MCP, Playwright MCP, mozilla/firefox-mcp, Aside and EgoLite (2026-12-15)',
+        'groups': [
+            (('2026-12-14-kitsune-0.9.1-pi-neon.csv', '2026-12-15-webarena-pro-five-arm-pi-neon.csv'), 'pi',
+             ['kitsune', 'chrome-devtools', 'playwright', 'mozilla'],
+             'MCP SERVERS', 'headless browser, a fresh profile per attempt (Kitsune 2026-12-14; others 2026-12-15)'),
+            ('2026-12-15-webarena-pro-five-arm-pi-neon.csv', 'pi', ['aside', 'egolite'],
+             'AGENTIC BROWSERS', '2026-12-15 run · their own Chromium apps on an existing profile'),
+        ],
+        'excluded': {('aside', 'wap-227')}, 'include_partial': True,
+        'tag': 'KITSUNE BENCHMARK / WEBARENA-PRO',
+        'headline': '7 to 10 of 18 passed. Up to 7.0× on input.',
+        'subtitle': '18 WebArena-Pro tasks on 16 sites · Pi + antigravity-gemini-4-neon · graded by backend state and answers',
+        'legend': 'Pi 1.10.0 · google/antigravity-gemini-4-neon · MCP direct',
+        'input': (1_500_000, 500_000), 'calls': (80, 20),
+        'finding': ('Code-execution tools cut cost sharply:', ' Kitsune (10/18) and EgoLite (10/18) tied on passes, with Kitsune using 215k input/attempt.',
+                    'Single-action MCP servers used 6.6×–7.0× Kitsune\'s input (1,428k–1,501k) and 2.0×–3.7× its calls. Only Kitsune and Playwright passed Penpot (wap-204).'),
+        'notes': ['Means per attempt across all graded cells; input includes cache. Kitsune 0.9.1 (851b0d4), Chrome DevTools MCP 1.16.0, Playwright MCP 0.0.87,',
+                  'mozilla/firefox-mcp 0.11.2 (cd3bc80), Aside 2.26.1213, EgoLite 0.6.4.33. One repeat per task; 600 s timeout per cell.',
+                  'Timeout cells (Playwright 1, mozilla 4) include Pi partial-stream usage up to cutoff (lower bound); excluding them: Playwright 1,220k, mozilla 1,168k.',
+                  'Aside is 8 of 17: sign-in failed on wap-227 (shared localhost cookie). wap-057 (firefly) and wap-171 (nextcloud) excluded: arm64 Rosetta PHP segfault.',
+                  'Sites ran locally in Colima (macOS arm64); grading uses backend state and exact answers (no LLM judge).'],
+    },
 }
 
 
@@ -107,7 +132,7 @@ def header(x, y, icon_name, label):
         f'<text x="{x + 30}" y="{y}" fill="{MUTED}" font-size="13" font-weight="700" letter-spacing="1.2">{label}</text>'
 
 
-def summarize(rows, harness, tasks=None, excluded=(), cost_exclude=()):
+def summarize(rows, harness, tasks=None, excluded=(), cost_exclude=(), include_partial=False):
     """Per arm: attempts, passes and per-attempt means of input tokens and tool calls, over tasks if given."""
     groups = defaultdict(list)
     for r in rows:
@@ -115,7 +140,8 @@ def summarize(rows, harness, tasks=None, excluded=(), cost_exclude=()):
             groups[r['arm']].append(r)
     out = {}
     for arm, g in groups.items():
-        cost = [r for r in g if r['task'] not in cost_exclude and r.get('usage_source') != 'partial_stream']
+        cost = [r for r in g if r['task'] not in cost_exclude
+                and (include_partial or r.get('usage_source') != 'partial_stream')]
         out[arm] = {'attempts': len(g), 'pass': sum(r['status'] == 'pass' for r in g),
                     'mean_input_tokens': sum(int(r['input']) for r in cost) / len(cost),
                     'mean_tool_calls': sum(int(r['tool_calls']) for r in cost) / len(cost)}
@@ -126,11 +152,15 @@ def load(spec):
     """Each group's summary of its arms, over the tasks of the first group's CSV."""
     summaries, tasks = [], None
     for name, harness, arms, _, _ in spec['groups']:
-        with (RESULTS / name).open(newline='') as f:
-            rows = [r for r in csv.DictReader(f) if r['harness'] == harness]
+        names = (name,) if isinstance(name, str) else name
+        rows = []
+        for n in names:
+            with (RESULTS / n).open(newline='') as f:
+                rows.extend(r for r in csv.DictReader(f) if r['harness'] == harness)
         tasks = tasks or {r['task'] for r in rows}
         excluded = spec.get('excluded', set())
-        s = summarize(rows, harness, tasks, excluded, spec.get('cost_exclude', set()))
+        s = summarize(rows, harness, tasks, excluded, spec.get('cost_exclude', set()),
+                      include_partial=spec.get('include_partial', False))
         if any(s[arm]['attempts'] != len(tasks) - sum(a == arm for a, _ in excluded) for arm in arms):
             raise ValueError(f'{name}: an arm lacks one attempt per task')
         summaries.append({arm: s[arm] for arm in arms})

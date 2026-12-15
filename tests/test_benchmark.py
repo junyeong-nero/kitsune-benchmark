@@ -39,13 +39,13 @@ class BenchmarkTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as output, patch.object(bench, 'attempt', side_effect=AssertionError):
             self.assertEqual(bench.main([]), 0)
         plan = json.loads(output.getvalue())
-        n = len(bench.TASKS) * 6
+        n = len(bench.TASKS) * len(bench.ARMS)
         self.assertEqual(len(plan), n)
         self.assertEqual({c['model'] for c in plan}, {'claude-opus-5-5'})
         self.assertEqual({c['harness'] for c in plan}, {'pi'})
-        self.assertEqual([c['arm'] for c in plan[:7]], ['aside','egolite','playwright','kitsune','mozilla','dh1011','egolite'])
+        self.assertEqual([c['arm'] for c in plan[:8]], ['aside','egolite','playwright','kitsune','mozilla','dh1011','chrome-devtools','egolite'])
         with patch.object(bench, 'DEFAULT_ARMS', tuple(a for a in bench.ARMS if a not in bench.MAC_ONLY)):
-            self.assertEqual({c['arm'] for c in bench.matrix()}, {'playwright', 'kitsune', 'mozilla', 'dh1011'})
+            self.assertEqual({c['arm'] for c in bench.matrix()}, {'playwright', 'kitsune', 'mozilla', 'dh1011', 'chrome-devtools'})
 
     def test_model_override(self):
         with redirect_stdout(io.StringIO()) as output:
@@ -101,9 +101,9 @@ class BenchmarkTests(unittest.TestCase):
                 with self.assertRaises(FileExistsError):
                     bench.main(argv)
             rows = [json.loads(line) for line in (out/'results.jsonl').read_text().splitlines()]
-            self.assertEqual(len(rows), 6)
+            self.assertEqual(len(rows), len(bench.ARMS))
             self.assertEqual({r['browser_mode'] for r in rows if r['arm']=='kitsune'}, {'isolated'})
-            self.assertEqual([r['harness'] for r in rows], ['pi']*6)
+            self.assertEqual([r['harness'] for r in rows], ['pi']*len(bench.ARMS))
 
     def test_windows_needs_a_native_pi(self):
         with patch.object(bench, 'WINDOWS', True), patch.object(bench, 'binary', return_value='C:/npm/pi.cmd'), \
