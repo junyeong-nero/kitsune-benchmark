@@ -28,6 +28,8 @@ ran the WebArena-Pro suite on the `pi` harness (`pi 1.10.0`, `google/antigravity
   `linux/amd64` PHP runtimes crash with `Segmentation fault (11)` under Colima/Rosetta on Apple Silicon. One Aside cell
   (`wap-227`, Peppermint) failed in `sign_in` (`infra_error`) due to a shared `localhost` HttpOnly `session` cookie.
 
+Repeated on `claude-opus-5-5` with the same pins: [2026-12-16 report](2026-12-16-webarena-pro-six-arm-pi-opus.md).
+
 Public per-attempt metrics: [2026-12-15 five-arm CSV](2026-12-15-webarena-pro-five-arm-pi-neon.csv) and
 [2026-12-14 Kitsune CSV](2026-12-14-kitsune-0.9.1-pi-neon.csv) (see also the
 [2026-12-14 Kitsune vs Claude report](2026-12-14-kitsune-0.9.1-pi-neon.md)). Recompute with

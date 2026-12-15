@@ -33,7 +33,37 @@ Offline tests: `python3 -m unittest discover -s tests -v`. Grading tests need Co
 
 ## Results
 
-### Six arms on Pi (`antigravity-gemini-4-neon`), 18 tasks on 16 sites (latest)
+### Six arms on Pi (`claude-opus-5-5`), 18 tasks on 16 sites (latest)
+
+[2026-12-16](docs/results/2026-12-16-webarena-pro-six-arm-pi-opus.md), 108 attempts in one run: the Neon matrix below
+again with the same tool pins, on `pi 1.10.0` with `claude-pro-max-native/claude-opus-5-5` (thinking `medium`), to see
+whether its pattern holds on another model.
+
+[![WebArena-Pro, 18 tasks on 16 sites, Pi + claude-opus-5-5. MCP servers: Kitsune 10/18, 222k input and 14.8 calls per attempt; Chrome DevTools 10/18, 975k, 42.7; Playwright MCP 10/18, 952k, 37.1; mozilla/firefox-mcp 9/18, 3,417k, 114.6. Agentic browsers: Aside 8/17, 234k, 12.8; EgoLite 9/18, 325k, 14.2.](docs/assets/2026-12-16-webarena-pro-grouped.svg)](docs/results/2026-12-16-webarena-pro-six-arm-pi-opus.md)
+
+| Tool | Passed (Neon → Opus) | Timeouts | Mean calls | Mean input | Input, 17 common tasks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **Kitsune MCP `0.9.1` (`851b0d4`)** | 10/18 → **10/18** | **0** | 14.8 | **222k** | **3,933k (1.00×)** |
+| Chrome DevTools MCP `1.16.0` | 9/18 → **10/18** | **0** | 42.7 | 975k | 17,060k (4.34×) |
+| Playwright MCP `0.0.87` | 9/18 → **10/18** | 1 | 37.1 | 952k | 16,386k (4.17×) |
+| EgoLite `0.6.4.33` | 10/18 → 9/18 | 1 | 14.2 | 325k | 5,717k (1.45×) |
+| `mozilla/firefox-mcp` `0.11.2` (`cd3bc80`) | 7/18 → 9/18 | 1 | 114.6 | 3,417k | 60,236k (15.32×) |
+| Aside `2.26.1213` | 8/17 → 8/17 | **0** | **12.8** | 234k | 3,974k (1.01×) |
+
+- **The cost split held:**
+  - Code-execution tools averaged 12.8–14.8 calls and 222k–325k input per attempt.
+  - Single-action MCP servers averaged 37.1–114.6 calls and 952k–3,417k input: **4.2×–15.3×** Kitsune on the 17
+    common tasks, and **3.5×–6.4×** on the 5 tasks every arm passed on both models.
+- **Pass rate converged:** 16 of 18 tasks passed or failed on every arm (Neon: 13). Kitsune kept the same 10 passes
+  with 0 timeouts.
+  - `wap-204` (Penpot) passed on five arms, so Neon's split there came from the model.
+  - `wap-193` (Notion) failed on every arm.
+- **`mozilla/firefox-mcp` gained passes but doubled its cost:** 114.6 calls and 3,417k input per attempt, with 261
+  tool errors (12.7%).
+- **Timeout accounting & exclusions:** as on Neon. Timeout cells (EgoLite, Playwright and mozilla, one each) include Pi
+  `partial_stream` usage. `wap-057` and `wap-171` are excluded, and Aside's `wap-227` failed `sign_in`.
+
+### Six arms on Pi (`antigravity-gemini-4-neon`), 18 tasks on 16 sites
 
 [2026-12-15](docs/results/2026-12-15-webarena-pro-six-arm-pi-neon.md), 108 attempts across two days (`kitsune` 0.9.1
 `851b0d4` on [2026-12-14](docs/results/2026-12-14-kitsune-0.9.1-pi-neon.md); five updated arms on 2026-12-15),
