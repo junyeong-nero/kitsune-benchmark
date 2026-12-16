@@ -14,3 +14,33 @@ including `/tmp/mcp158/...` or another path a benchmark also uses, so the comman
 - Every Kitsune MCP server or Python client a benchmark starts must use a private `KITSUNE_HOME`, ports other than
   47651/47652 and its own token (see `scripts/kitsune_runtime.py`, `scripts/mcp_tools_cost.py`). A Kitsune
   server started with default settings replaces the operator's bridge when its build differs.
+
+## Benchmark before releasing Kitsune
+
+Use the release candidate (RC) benchmark as a release gate. Prefer to commit the final version bump before
+benchmarking, then tag that exact commit only after validation and release approval.
+
+### Identify the build by commit, not by package version
+
+- Before each run, check the actual `BENCH_KITSUNE_CHECKOUT`, not the benchmark repo or the operator's install.
+  Record `git rev-parse HEAD` (full SHA), `git describe --tags --always --dirty`, tags pointing at HEAD,
+  package version and `git status --porcelain` in the run metadata. Use a clean checkout for release comparisons.
+- Pin the same Kitsune SHA and browser/tool versions across models. Verify each Kitsune cell's `ready <sha>`
+  against the recorded commit, including after a resume. Stop on a mismatch; do not pool different builds.
+- In reports, READMEs and figures, show the short SHA alongside the exact release tag, e.g. `v0.9.2 (b2d6e16)`.
+  For an untagged build use `main (851b0d4)` or `RC (<sha>)`, not the package version or a later release tag.
+
+### Scope and release decision
+
+1. During development, run the affected tasks (typically 1–3) and smoke-test relevant changes before merge.
+2. Before each release, run **Kitsune only** on the full task set with both Neon and Opus. Compare against the
+   previous release under matched conditions: task-level passes and regressions, cached and uncached input,
+   tool calls, tool error rate, timeouts and median agent time. Record exclusions and infrastructure failures
+   separately; an incomplete run is not a pass.
+3. Investigate regressions before recommending release. For uncertain changes, repeat the affected cells at
+   least three times per build with counterbalanced order. If the candidate changes, pin the new SHA and revalidate.
+4. After release, smoke-test the published package and update the README, docs and figures in both `kitsune`
+   and `kitsune-benchmark`. Keep historical results tied to the commits actually measured.
+
+Reserve the full competitive matrix (six arms × full task set × both models) for major releases, competitor
+updates or explicit requests. Do not present older competitor results as part of a new release run.
