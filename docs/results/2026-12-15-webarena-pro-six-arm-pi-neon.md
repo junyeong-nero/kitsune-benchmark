@@ -13,17 +13,25 @@ ran the WebArena-Pro suite on the `pi` harness (`pi 1.10.0`, `google/antigravity
 - **Pass rate:** **Kitsune (`10/18`)** and **EgoLite (`10/18`)** tied for first with **0 timeouts**, followed by
   **Chrome DevTools MCP (`9/18`, 0 timeouts)**, **Playwright MCP (`9/18`, 1 timeout)**, **Aside (`8/17`, 0 timeouts;
   `wap-227` excluded for sign-in failure)**, and **`mozilla/firefox-mcp` (`7/18`, 4 timeouts)**.
-- **Token efficiency:** On the 17 tasks every arm ran (`wap-227` excluded), Kitsune used **3,795k** total input
-  (mean **223k**, **12.9k/call**, **817k** uncached). Aside used **1.32×**, EgoLite **2.54×**, Chrome DevTools MCP
-  **6.53×**, Playwright MCP **6.81×**, and `mozilla/firefox-mcp` **6.85×** (including Pi `partial_stream` usage on
-  timed-out cells; on the 5 tasks every arm passed, ratios are **1.00× / 1.17× / 1.87× / 3.28× / 5.11× / 4.31×**).
-- **Tool calls:** Code-execution arms averaged **13.9–17.4 calls/task** (Aside 13.9, Kitsune 17.0, EgoLite 17.4);
-  single-action MCP servers averaged **33.6–62.1 calls/task** (Chrome DevTools 33.6, Playwright 44.1, mozilla 62.1).
-  Chrome DevTools MCP had the lowest tool-error rate (**1.0%**), but large page snapshots pushed its cost per call to
-  **42.5k** vs Kitsune's **12.6k**.
+- **Cache-inclusive input tokens:** On the 17 tasks every arm ran (`wap-227` excluded), Kitsune used **3,795k**
+  total cache-inclusive input (`input + cacheWrite + cacheRead`, not billed dollar cost; mean **223k**, **12.9k/call**,
+  **817k** uncached). Aside used **1.32×**, EgoLite **2.54×**, Chrome DevTools MCP **6.53×**, Playwright MCP **6.81×**,
+  and `mozilla/firefox-mcp` **6.85×** (including Pi `partial_stream` usage on timed-out cells; on the 5 tasks every arm
+  passed, ratios are **1.00× / 1.17× / 1.87× / 3.28× / 5.11× / 4.31×**).
+- **Tool calls & execution modes ([#191](https://github.com/junyeong-nero/kitsune-benchmark/issues/191)):**
+  Code-execution arms averaged **13.9–17.4 calls/task** (Aside 13.9, Kitsune 17.0, EgoLite 17.4). The other three MCP
+  servers averaged **33.6–62.1 calls/task** (Chrome DevTools 33.6, Playwright 44.1, mozilla 62.1) and acted purely as
+  single-action tools in this Neon run: Playwright MCP requested `browser_run_code_unsafe` **0 times** on Neon (in
+  contrast to **92 times across 8 of 18 attempts** on the [2026-12-16 Opus run](2026-12-16-webarena-pro-six-arm-pi-opus.md),
+  where it behaved as mixed execution; see also `junyeong-nero/kitsune#772` for Kitsune-repo assets). Tool calls are not
+  equivalent units of work across code-execution and single-action arms, and a strictly single-action Playwright MCP
+  cohort across models should be run as a distinct configuration with code execution disabled. Chrome DevTools MCP had
+  the lowest tool-error rate (**1.0%**), but large page snapshots pushed its cache-inclusive input per call to **42.5k**
+  vs Kitsune's **12.6k**.
 - **Notable task splits:** Only **Kitsune** (26 calls, 465k) and **Playwright MCP** (79 calls, 3,434k) passed
-  `wap-204` (Penpot canvas), with Kitsune using **7.4× less input**. Only **EgoLite** (31 calls, 1,405k) passed
-  `wap-193` (Notion).
+  `wap-204` (Penpot canvas), with Kitsune using **7.4× less cache-inclusive input**. Only **EgoLite** (31 calls,
+  1,405k) passed `wap-193` (Notion). With one repeat per cell, single-run splits do not isolate tool capability from
+  model or execution-strategy variance.
 - **Exclusions:** `wap-057` (`firefly`) and `wap-171` (`nextcloud`) are excluded for all arms because their
   `linux/amd64` PHP runtimes crash with `Segmentation fault (11)` under Colima/Rosetta on Apple Silicon. One Aside cell
   (`wap-227`, Peppermint) failed in `sign_in` (`infra_error`) due to a shared `localhost` HttpOnly `session` cookie.

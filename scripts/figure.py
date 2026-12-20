@@ -98,18 +98,20 @@ FIGURES = {
              'AGENTIC BROWSERS', '2026-12-15 run · their own Chromium apps on an existing profile'),
         ],
         'excluded': {('aside', 'wap-227')}, 'include_partial': True,
+        'arm_modes': {'playwright': '25 tools · Playwright (0 code)'},
         'tag': 'KITSUNE BENCHMARK / WEBARENA-PRO',
         'headline': '7 to 10 of 18 passed. Up to 7.0× on input.',
         'subtitle': '18 WebArena-Pro tasks on 16 sites · Pi + antigravity-gemini-4-neon · graded by backend state and answers',
         'legend': 'Pi 1.10.0 · google/antigravity-gemini-4-neon · MCP direct',
         'input': (1_500_000, 500_000), 'calls': (80, 20),
-        'finding': ('Code-execution tools cut cost sharply:', ' Kitsune (10/18) and EgoLite (10/18) tied on passes, with Kitsune using 215k input/attempt.',
-                    'Single-action MCP servers used 6.6×–7.0× Kitsune\'s input (1,428k–1,501k) and 2.0×–3.7× its calls. Only Kitsune and Playwright passed Penpot (wap-204).'),
-        'notes': ['Means per attempt across all graded cells; input includes cache. Kitsune 0.9.1 (851b0d4), Chrome DevTools MCP 1.16.0, Playwright MCP 0.0.87,',
-                  'mozilla/firefox-mcp 0.11.2 (cd3bc80), Aside 2.26.1213, EgoLite 0.6.4.33. One repeat per task; 600 s timeout per cell.',
+        'finding': ('Code-execution tools cut input tokens:', ' Kitsune (10/18) and EgoLite (10/18) tied on passes, with Kitsune at 215k cache-inclusive input/attempt.',
+                    'Other MCP servers (single-action on Neon; 0 Playwright code calls) used 6.6×–7.0× Kitsune\'s input (1,428k–1,501k); Kitsune and Playwright passed wap-204.'),
+        'notes': ['Means per attempt across all graded cells; input is cache-inclusive (input + cacheWrite + cacheRead), not billed cost. One repeat; 600 s timeout.',
+                  'Kitsune 0.9.1 (851b0d4), Chrome DevTools MCP 1.16.0, Playwright MCP 0.0.87, mozilla/firefox-mcp 0.11.2 (cd3bc80), Aside 2.26.1213, EgoLite 0.6.4.33.',
+                  'Execution modes: Kitsune/Aside/EgoLite run code; Playwright MCP made 0 browser_run_code_unsafe calls on Neon (92 on Opus); calls are not equivalent units.',
                   'Timeout cells (Playwright 1, mozilla 4) include Pi partial-stream usage up to cutoff (lower bound); excluding them: Playwright 1,220k, mozilla 1,168k.',
                   'Aside is 8 of 17: sign-in failed on wap-227 (shared localhost cookie). wap-057 (firefly) and wap-171 (nextcloud) excluded: arm64 Rosetta PHP segfault.',
-                  'Sites ran locally in Colima (macOS arm64); grading uses backend state and exact answers (no LLM judge).'],
+                  'Sites ran locally in Colima (macOS arm64); grading uses backend state and exact answers (no LLM judge). One repeat does not isolate model vs strategy causes.'],
     },
     '2026-12-16-webarena-pro-grouped': {
         'title': 'WebArena-Pro, 18 tasks on 16 sites (Pi / claude-opus-5-5): Kitsune, Chrome DevTools MCP, Playwright MCP, '
@@ -121,18 +123,21 @@ FIGURES = {
              'AGENTIC BROWSERS', 'the same run · their own Chromium apps on an existing profile'),
         ],
         'excluded': {('aside', 'wap-227')}, 'include_partial': True,
+        'arm_modes': {'playwright': '25 tools · mixed (92 code calls)'},
         'tag': 'KITSUNE BENCHMARK / WEBARENA-PRO',
         'headline': '8 to 10 of 18 passed. Up to 15.4× on input.',
         'subtitle': '18 WebArena-Pro tasks on 16 sites · Pi + claude-opus-5-5 · graded by backend state and answers',
         'legend': 'Pi 1.10.0 · claude-opus-5-5 (thinking medium) · MCP direct',
         'input': (3_500_000, 1_000_000), 'calls': (120, 40),
-        'finding': ('The Neon split held on Opus:', ' code-execution tools used 222k–325k input/attempt; single-action MCP servers 952k–3,417k.',
-                    'Pass rate converged (8–10 of 18 on every tool). Five tools passed Penpot (wap-204); mozilla timed out on it.'),
-        'notes': ['Means per attempt across all graded cells; input includes cache. Kitsune 0.9.1 (851b0d4), Chrome DevTools MCP 1.16.0, Playwright MCP 0.0.87,',
-                  'mozilla/firefox-mcp 0.11.2 (cd3bc80), Aside 2.26.1213, EgoLite 0.6.4.33: the pins of the 2026-12-15 Neon run. One repeat; 600 s per cell.',
+        'finding': ('Cache-inclusive input split held:', ' code-execution arms used 222k–325k/attempt; Playwright (mixed) 952k, Chrome DevTools 975k, mozilla 3,417k.',
+                    'Pass rate converged (8–10/18). Playwright made 92 browser_run_code_unsafe calls (8/18 cells); audit (#190) flagged page evaluation in 10 cells.'),
+        'notes': ['Means per attempt across all graded cells; input is cache-inclusive (input + cacheWrite + cacheRead), not billed cost. Same pins as 2026-12-15; 1 repeat; 600 s.',
+                  'Execution modes (#191): Kitsune/Aside/EgoLite run code; Chrome DevTools and mozilla are single-action; Playwright was mixed (92 code calls, 8/18 cells; 0 on Neon).',
+                  'Tool calls are not equivalent units across arms; running Playwright code is not itself page evaluation. Single-action Playwright needs a separate no-code run.',
+                  'Policy audit (#190): at least 13 successful page-evaluation calls across 10 cells (2 passes: Playwright wap-151, mozilla wap-142); raw grades unchanged; rerun to rank.',
                   'Timeout cells (EgoLite 1, Playwright 1, mozilla 1) include Pi partial-stream usage up to cutoff; excluding them: mozilla 2,942k, Playwright 955k, EgoLite 314k.',
                   'Aside is 8 of 17: sign-in failed on wap-227 (shared localhost cookie). wap-057 (firefly) and wap-171 (nextcloud) excluded: arm64 Rosetta PHP segfault.',
-                  'Sites ran locally in Colima (macOS arm64); grading uses backend state and exact answers (no LLM judge).'],
+                  'Sites ran locally in Colima (macOS arm64); grading uses backend state and exact answers (no LLM judge). One repeat does not isolate wap-204 cause.'],
     },
 }
 
@@ -238,6 +243,7 @@ def render(summaries, spec):
                 f'<path d="M{LEFT} {first} H{RIGHT}" stroke="#46635a"/>']
         for row, (key, v) in enumerate(s.items()):
             name, mode, color = ARMS[key]
+            mode = spec.get('arm_modes', {}).get(key, mode)
             top = first + row * ROW_H
             mid = top + ROW_H / 2
             if key == 'kitsune':

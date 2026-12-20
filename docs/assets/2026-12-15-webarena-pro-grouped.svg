@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1096" viewBox="0 0 1200 1096" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1118" viewBox="0 0 1200 1118" role="img" aria-labelledby="title desc">
 <title id="title">WebArena-Pro, 18 tasks on 16 sites (Pi / antigravity-gemini-4-neon): Kitsune (2026-12-14); Chrome DevTools MCP, Playwright MCP, mozilla/firefox-mcp, Aside and EgoLite (2026-12-15)</title>
 <desc id="desc">Kitsune: passed 10/18, mean input 215k tokens, mean tool calls 17.0; Chrome DevTools: passed 9/18, mean input 1428k tokens, mean tool calls 33.6; Playwright MCP: passed 9/18, mean input 1460k tokens, mean tool calls 44.1; mozilla/firefox-mcp: passed 7/18, mean input 1501k tokens, mean tool calls 62.1; Aside: passed 8/17, mean input 294k tokens, mean tool calls 13.9; EgoLite: passed 10/18, mean input 547k tokens, mean tool calls 17.4.</desc>
 <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#091f23"/><stop offset="1" stop-color="#10483f"/></linearGradient><linearGradient id="fox"><stop stop-color="#f58b42"/><stop offset="1" stop-color="#ffc36d"/></linearGradient></defs>
-<rect width="1200" height="1096" rx="28" fill="url(#bg)"/>
+<rect width="1200" height="1118" rx="28" fill="url(#bg)"/>
 <g font-family="Arial, Helvetica, sans-serif">
 <rect x="48" y="38" width="404" height="32" rx="16" fill="#173c39" stroke="#46635a"/>
 <circle cx="66" cy="54" r="5" fill="#b8d89d"/>
@@ -79,7 +79,7 @@
   <path fill="#09272a" d="M11.5 21c.3-3.5 6.2-4.6 9-1.4.8.9.1 2-1 1.8-2-.6-4.4-.3-6.5.8-.9.4-1.6-.3-1.5-1.2Z M36.5 21c-.3-3.5-6.2-4.6-9-1.4-.8.9-.1 2 1 1.8 2-.6 4.4-.3 6.5.8.9.4 1.6-.3 1.5-1.2Z M17 28.5c4.4 1.8 9.6 1.8 14 0 .9-.3 1.5.5 1 1.4-1.9 3.2-4.7 5.1-8 5.1s-6.1-1.9-8-5.1c-.5-.9.1-1.7 1-1.4Z"/>
 </g>
 <text x="104" y="527" fill="#fff0d6" font-size="20" font-weight="700">Playwright MCP</text>
-<text x="104" y="547" fill="#a5bdb0" font-size="13">25 tools · Playwright</text>
+<text x="104" y="547" fill="#a5bdb0" font-size="13">25 tools · Playwright (0 code)</text>
 <rect x="324" y="520" width="64" height="20" rx="10" fill="#173b36" stroke="#46635a"/>
 <text x="356" y="535" fill="#fff0d6" font-size="14" font-weight="700" text-anchor="middle">9/18</text>
 <rect x="520" y="520" width="282.3" height="20" rx="4" fill="#e7d9bd"/>
@@ -151,12 +151,13 @@
   <circle cx="12" cy="12" r="9"/>
   <polyline points="8 12 11 15 16 9"/>
 </g>
-<text x="104" y="907" fill="#fff0d6" font-size="15"><tspan font-weight="700">Code-execution tools cut cost sharply:</tspan> Kitsune (10/18) and EgoLite (10/18) tied on passes, with Kitsune using 215k input/attempt.</text>
-<text x="104" y="929" fill="#d3ded0" font-size="14">Single-action MCP servers used 6.6×–7.0× Kitsune's input (1,428k–1,501k) and 2.0×–3.7× its calls. Only Kitsune and Playwright passed Penpot (wap-204).</text>
-<text x="48" y="976" fill="#bfd1c3" font-size="14">Means per attempt across all graded cells; input includes cache. Kitsune 0.9.1 (851b0d4), Chrome DevTools MCP 1.16.0, Playwright MCP 0.0.87,</text>
-<text x="48" y="998" fill="#bfd1c3" font-size="14">mozilla/firefox-mcp 0.11.2 (cd3bc80), Aside 2.26.1213, EgoLite 0.6.4.33. One repeat per task; 600 s timeout per cell.</text>
-<text x="48" y="1020" fill="#bfd1c3" font-size="14">Timeout cells (Playwright 1, mozilla 4) include Pi partial-stream usage up to cutoff (lower bound); excluding them: Playwright 1,220k, mozilla 1,168k.</text>
-<text x="48" y="1042" fill="#bfd1c3" font-size="14">Aside is 8 of 17: sign-in failed on wap-227 (shared localhost cookie). wap-057 (firefly) and wap-171 (nextcloud) excluded: arm64 Rosetta PHP segfault.</text>
-<text x="48" y="1064" fill="#bfd1c3" font-size="14">Sites ran locally in Colima (macOS arm64); grading uses backend state and exact answers (no LLM judge).</text>
+<text x="104" y="907" fill="#fff0d6" font-size="15"><tspan font-weight="700">Code-execution tools cut input tokens:</tspan> Kitsune (10/18) and EgoLite (10/18) tied on passes, with Kitsune at 215k cache-inclusive input/attempt.</text>
+<text x="104" y="929" fill="#d3ded0" font-size="14">Other MCP servers (single-action on Neon; 0 Playwright code calls) used 6.6×–7.0× Kitsune's input (1,428k–1,501k); Kitsune and Playwright passed wap-204.</text>
+<text x="48" y="976" fill="#bfd1c3" font-size="14">Means per attempt across all graded cells; input is cache-inclusive (input + cacheWrite + cacheRead), not billed cost. One repeat; 600 s timeout.</text>
+<text x="48" y="998" fill="#bfd1c3" font-size="14">Kitsune 0.9.1 (851b0d4), Chrome DevTools MCP 1.16.0, Playwright MCP 0.0.87, mozilla/firefox-mcp 0.11.2 (cd3bc80), Aside 2.26.1213, EgoLite 0.6.4.33.</text>
+<text x="48" y="1020" fill="#bfd1c3" font-size="14">Execution modes: Kitsune/Aside/EgoLite run code; Playwright MCP made 0 browser_run_code_unsafe calls on Neon (92 on Opus); calls are not equivalent units.</text>
+<text x="48" y="1042" fill="#bfd1c3" font-size="14">Timeout cells (Playwright 1, mozilla 4) include Pi partial-stream usage up to cutoff (lower bound); excluding them: Playwright 1,220k, mozilla 1,168k.</text>
+<text x="48" y="1064" fill="#bfd1c3" font-size="14">Aside is 8 of 17: sign-in failed on wap-227 (shared localhost cookie). wap-057 (firefly) and wap-171 (nextcloud) excluded: arm64 Rosetta PHP segfault.</text>
+<text x="48" y="1086" fill="#bfd1c3" font-size="14">Sites ran locally in Colima (macOS arm64); grading uses backend state and exact answers (no LLM judge). One repeat does not isolate model vs strategy causes.</text>
 </g>
 </svg>
