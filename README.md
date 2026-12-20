@@ -50,16 +50,34 @@ whether its pattern holds on another model.
 | `mozilla/firefox-mcp` `0.11.2` (`cd3bc80`) | 7/18 → 9/18 | 1 | 114.6 | 3,417k | 60,236k (15.32×) |
 | Aside `2.26.1213` | 8/17 → 8/17 | **0** | **12.8** | 234k | 3,974k (1.01×) |
 
-- **The cost split held:**
-  - Code-execution tools averaged 12.8–14.8 calls and 222k–325k input per attempt.
-  - Single-action MCP servers averaged 37.1–114.6 calls and 952k–3,417k input: **4.2×–15.3×** Kitsune on the 17
-    common tasks, and **3.5×–6.4×** on the 5 tasks every arm passed on both models.
+- **The cache-inclusive input split held (execution modes differed; [#191](https://github.com/junyeong-nero/kitsune-benchmark/issues/191)):**
+  - Code-execution tools (Kitsune, Aside, EgoLite) averaged 12.8–14.8 calls and 222k–325k cache-inclusive input per
+    attempt (`input + cacheWrite + cacheRead`, not billed dollar cost).
+  - Single-action MCP servers: Chrome DevTools MCP averaged 42.7 calls and 975k cache-inclusive input (4.34× Kitsune on
+    the 17 common tasks), and `mozilla/firefox-mcp` averaged 114.6 calls and 3,417k (15.32×).
+  - Mixed-execution MCP server: Playwright MCP averaged 37.1 calls and 952k cache-inclusive input (4.17× Kitsune on the
+    17 common tasks), requesting `browser_run_code_unsafe` **92 times across 8 of 18 attempts** (out of 668 total calls;
+    vs **0** on Neon), including loops and multi-action batches (e.g. `wap-042`, `wap-150`, `wap-151`, `wap-204`). Tool
+    calls are not equivalent units of work across arms or models; a strictly single-action Playwright MCP cohort should
+    be run as a distinct configuration with code execution disabled. Running Playwright code is not itself proof of page
+    evaluation (tracked separately under [#190](https://github.com/junyeong-nero/kitsune-benchmark/issues/190); see also
+    `junyeong-nero/kitsune#772` for Kitsune-repo assets).
+  - Across the three non-Kitsune MCP servers, cache-inclusive input was **4.2×–15.3×** Kitsune on the 17 common tasks
+    and **3.5×–6.4×** on the 5 tasks every arm passed on both models (provider token counters, not billed dollar cost).
 - **Pass rate converged:** 16 of 18 tasks passed or failed on every arm (Neon: 13). Kitsune kept the same 10 passes
   with 0 timeouts.
-  - `wap-204` (Penpot) passed on five arms, so Neon's split there came from the model.
+  - `wap-204` (Penpot) passed on five arms; this is consistent with model or execution-strategy differences, though one
+    repeat per cell does not isolate the model as the sole cause.
   - `wap-193` (Notion) failed on every arm.
-- **`mozilla/firefox-mcp` gained passes but doubled its cost:** 114.6 calls and 3,417k input per attempt, with 261
-  tool errors (12.7%).
+- **`mozilla/firefox-mcp` gained passes but more than doubled its cache-inclusive input:** 114.6 calls and 3,417k input
+  per attempt, with 261 tool errors (12.7%).
+- **Policy-compliance audit ([#190](https://github.com/junyeong-nero/kitsune-benchmark/issues/190)):** Matching
+  `tool_execution_start` and `tool_execution_end` by `toolCallId` found at least **13 successful Opus tool calls
+  containing page evaluation across 10 cells** — Aside 4 (`wap-096`, `wap-247`), EgoLite 1 (`wap-096`), Playwright MCP
+  4 (`wap-001`, `wap-003`, `wap-151`), and `mozilla/firefox-mcp` 4 (`wap-001`, `wap-003`, `wap-142`, `wap-261`). Two
+  affected cells passed: Playwright MCP `wap-151` (`evaluateAll`, calls 27 and 31) and `mozilla/firefox-mcp` `wap-142`
+  (`evaluate_script`, call 14). This does not prove those passes depended on page evaluation; raw grades above are
+  preserved unchanged, and affected cells should be rerun or separated before drawing policy-compliant rankings.
 - **Timeout accounting & exclusions:** as on Neon. Timeout cells (EgoLite, Playwright and mozilla, one each) include Pi
   `partial_stream` usage. `wap-057` and `wap-171` are excluded, and Aside's `wap-227` failed `sign_in`.
 
@@ -83,11 +101,14 @@ Rosetta PHP segfaults).
 
 - **Pass rate:** Kitsune and EgoLite tied at 10/18 with 0 timeouts. Only Kitsune (26 calls, 465k) and Playwright MCP
   (79 calls, 3,434k) passed `wap-204` (Penpot canvas), reversing Kitsune `0.9.0`'s 0-score on 2026-12-04. Only EgoLite
-  passed `wap-193` (Notion).
-- **Cost & calls:** Code-execution tools averaged 13.9–17.4 calls/task and 215k–547k input/attempt; single-action MCP
-  servers averaged 33.6–62.1 calls and 1,428k–1,501k input (**6.5×–6.9×** Kitsune on the 17 common tasks; **3.3×–5.1×**
-  on the 5 tasks every arm passed). Chrome DevTools MCP had the lowest tool-error rate (1.0%) but the largest per-call
-  input (42.5k vs Kitsune's 12.6k).
+  passed `wap-193` (Notion). One repeat per cell does not isolate tool capability from model or strategy variance.
+- **Cache-inclusive input & calls ([#191](https://github.com/junyeong-nero/kitsune-benchmark/issues/191)):**
+  Code-execution tools averaged 13.9–17.4 calls/task and 215k–547k cache-inclusive input/attempt (`input + cacheWrite +
+  cacheRead`, not billed dollar cost). The other three MCP servers averaged 33.6–62.1 calls and 1,428k–1,501k
+  cache-inclusive input (**6.5×–6.9×** Kitsune on the 17 common tasks; **3.3×–5.1×** on the 5 tasks every arm passed)
+  and acted strictly single-action on Neon: Playwright MCP made **0** `browser_run_code_unsafe` calls on Neon (unlike
+  92 calls on Opus). Tool calls are not equivalent units across code-execution and single-action arms. Chrome DevTools
+  MCP had the lowest tool-error rate (1.0%) but the largest per-call cache-inclusive input (42.5k vs Kitsune's 12.6k).
 - **Timeout accounting & exclusions:** Timeout cells (Playwright 1, mozilla 4) include Pi `partial_stream` usage up to
   the 600 s cutoff (excluding them: Playwright 1,220k across 17 cells, mozilla 1,168k across 14). Aside excludes
   `wap-227` (`sign_in` failure from a shared `localhost` cookie).
