@@ -256,6 +256,14 @@ credentials, or page data. Raw grades (`score`, `graded`, `status`) and `tool_er
   the read-only executable `./browser` wrapper (`0o500`) for CLI arms (`aside`, `egolite`)—then restored to `0o700`
   before cleanup. Harness setup and teardown calls (`pre_login`, `aside_target`, `wap_login.js`, cookie expiry, `close`)
   run outside the agent transcript.
+- Before launching the agent on Windows, `agent/` is write-restricted using built-in `icacls` (no elevation required on
+  the user-owned temp directory) by applying an inheritable deny ACE `(OI)(CI)(W,DC)` for the current user—resolved as
+  `*<SID>` via `whoami /user /fo csv /nh`, falling back to validated `USERDOMAIN\USERNAME` or `USERNAME`. Because
+  `WRITE_DAC` is intentionally preserved (not denied), unprivileged teardown reliably removes the deny ACE via
+  `icacls <agent> /remove:d <principal>` and clears read-only attributes in `finally:` before `TemporaryDirectory`
+  cleanup, including after errors, timeouts, or interrupts. If `icacls` or principal lookup is unavailable or denied by
+  host policy, the runner logs a sanitized warning (without paths or secrets) and falls back cleanly while keeping
+  `harness/` directory separation and post-hoc compliance auditing active.
 
 **Documented unavoidable exceptions**
 
@@ -307,6 +315,10 @@ uv run --no-project python benchmark.py --execute --arm playwright --arm kitsune
 - A Codespace's `/tmp` is emptied when it restarts: rerun `scripts/site_host.sh` there and copy `wap_core.py` again.
 - `npm run setup:firefox` and `npm run benchmark` use POSIX shell syntax; use the commands above instead.
 - For the `mozilla` and `dh1011` arms, build the two checkouts as in step 1 and set `BENCH_FAMILY_ROOT`.
+- Each attempt enforces a write-restricted `agent/` working directory using built-in `icacls` (`(OI)(CI)(W,DC)`,
+  leaving `WRITE_DAC` intact so unprivileged teardown removes the deny ACE with `/remove:d` before `TemporaryDirectory`
+  cleanup). If `icacls` is unavailable or blocked by host policy, the runner logs a sanitized warning and continues with
+  `harness/` separation and post-hoc compliance auditing still active.
 
 ## Analysis and tests
 
