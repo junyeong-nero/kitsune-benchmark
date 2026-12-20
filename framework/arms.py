@@ -207,7 +207,7 @@ def pre_login(arm, settings, folder, login):
 
 
 @contextmanager
-def surface(arm, settings, folder, url, login=None):
+def surface(arm, settings, folder, url, login=None, workdir=None):
     if login:
         settings = pre_login(arm, settings, folder, login)
     if isinstance(settings, dict):
@@ -243,9 +243,9 @@ def surface(arm, settings, folder, url, login=None):
         space = match[1]
         close = f'await (await taskSpace({space})).finish({{keep:[]}})'
         hint = f'Resume taskSpace({space}); use page("p1"). Do not finish it.'
-    wrapper = folder / 'browser'
+    wrapper = (workdir or folder) / 'browser'
     wrapper.write_text('#!/bin/sh\n[ "$#" -eq 1 ] || exit 2\n{ ' + prefix + 'printf "%s\\n" "$1"; } | ' + shlex.join(settings) + '\n')
-    wrapper.chmod(0o700)
+    wrapper.chmod(0o500)
     try:
         if arm == 'egolite':
             page = f'const p=(await taskSpace({space})).page("p1");\n'

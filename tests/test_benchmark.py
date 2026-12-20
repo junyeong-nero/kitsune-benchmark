@@ -166,6 +166,7 @@ class BenchmarkTests(unittest.TestCase):
             return {'urls':{s:'http://localhost' for s in task['sites']}, 'states':{s:{'cookies':[]} for s in task['sites']}, 'credentials':{}}
         def agent(h, exe, model, surfaced, prompt, folder, timeout):
             events.append('agent')
+            self.assertEqual(folder.name, 'agent')
             self.assertIn('--storage-state', surfaced[0]['browser']['args'])
             self.assertIn(task['intent'], prompt)
             stream = [
@@ -188,6 +189,8 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual((result['status'], result['score'], result['completed']), ('fail', 0.5, True))
         self.assertEqual(result['tokens'], dict(input=33, cached_input=20, output=5))
         self.assertEqual(result['cost_usd'], 0.01)
+        self.assertEqual(result['compliance']['status'], 'clean')
+        self.assertFalse(result['compliance']['policy_review_required'])
 
     def _fake_ssh(self, tmp, body):
         script = Path(tmp)/'fake_ssh.py'

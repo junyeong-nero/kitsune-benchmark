@@ -2,6 +2,8 @@
 from collections import Counter
 import json
 
+from framework import compliance
+
 
 def _text(value, limit=300):
     if isinstance(value, list):
@@ -37,7 +39,8 @@ def _claude_tokens(usages):
 def claude(stdout):
     tools, errors, final, result = Counter(), [], '', None
     names, source, requests = {}, None, {}
-    for e in _events(stdout):
+    events = _events(stdout)
+    for e in events:
         if e.get('type') == 'system' and e.get('subtype') == 'init':
             source = e.get('apiKeySource')
         message = e.get('message')  # some events (e.g. system notices) carry a plain string here
@@ -67,12 +70,14 @@ def claude(stdout):
             'turns': (result or {}).get('num_turns'), 'cost_usd': (result or {}).get('total_cost_usd'),
             'tokens': tokens, 'tool_calls': sum(tools.values()), 'tools': dict(tools), 'tool_errors': errors,
             'final_message': _text((result or {}).get('result') or final, 600),
-            'final_answer': final_answer((result or {}).get('result') or final)}
+            'final_answer': final_answer((result or {}).get('result') or final),
+            'compliance': compliance.audit_claude(events)}
 
 
 def codex(stdout):
     tools, errors, warnings, final, tokens, turns, failed = Counter(), [], [], '', None, 0, False
-    for e in _events(stdout):
+    events = _events(stdout)
+    for e in events:
         kind = e.get('type')
         item = e.get('item') or {}
         if kind == 'item.completed':
@@ -103,14 +108,16 @@ def codex(stdout):
             warnings.append(_text(e.get('message')))
     return {'completed': turns > 0 and not failed, 'turns': turns or None, 'cost_usd': None, 'tokens': tokens,
             'tool_calls': sum(tools.values()), 'tools': dict(tools), 'tool_errors': errors,
-            'harness_warnings': warnings, 'final_message': _text(final, 600), 'final_answer': final_answer(final)}
+            'harness_warnings': warnings, 'final_message': _text(final, 600), 'final_answer': final_answer(final),
+            'compliance': compliance.audit_codex(events)}
 
 
 def pi(stdout):
     tools, errors, warnings, final = Counter(), [], [], ''
     tokens, cost_usd, turns = None, None, 0
     stop_reason, ended, settled, aborted = None, False, False, False
-    for e in _events(stdout):
+    events = _events(stdout)
+    for e in events:
         kind = e.get('type')
         if kind == 'message_end':
             msg = e.get('message') or {}
@@ -155,7 +162,8 @@ def pi(stdout):
     return {'completed': completed, 'usage_source': usage_source, 'turns': turns or None,
             'cost_usd': round(cost_usd, 6) if cost_usd is not None else None,
             'tokens': tokens, 'tool_calls': sum(tools.values()), 'tools': dict(tools), 'tool_errors': errors,
-            'harness_warnings': warnings, 'final_message': _text(final, 600), 'final_answer': final_answer(final)}
+            'harness_warnings': warnings, 'final_message': _text(final, 600), 'final_answer': final_answer(final),
+            'compliance': compliance.audit_pi(events)}
 
 
 def summarize(harness, stdout):
