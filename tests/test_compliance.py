@@ -219,7 +219,8 @@ class PageEvaluationAuditTests(unittest.TestCase):
         self.assertEqual(py_ok['status'], 'clean')
 
     def test_missing_start_metadata_on_code_execution_tools(self):
-        for tool in ('bash', 'mcp__browser__browser_run_python', 'mcp__browser__browser_run_code'):
+        for tool in ('bash', 'mcp__browser__browser_run_python', 'mcp__browser__browser_run_code',
+                     'mcp__browser__browser_run_code_unsafe', 'mcp__browser__run_code_unsafe'):
             with self.subTest(tool=tool):
                 orphan = [{'type': 'tool_execution_end', 'toolCallId': 'c1', 'toolName': tool, 'isError': False}]
                 rep = compliance.audit_pi(orphan)
@@ -233,6 +234,67 @@ class PageEvaluationAuditTests(unittest.TestCase):
         rep_dh = compliance.audit_pi(orphan_dh)
         self.assertEqual(rep_dh['counts']['page_evaluation'], {'confirmed': 0, 'attempted': 0, 'indeterminate': 1})
         self.assertEqual(rep_dh['events'][0]['kind'], 'missing_start_metadata')
+
+    def test_playwright_browser_run_code_unsafe_audit(self):
+        tool = 'mcp__browser__browser_run_code_unsafe'
+
+        # Clean non-eval Playwright code is NOT flagged
+        clean_rep = compliance.audit_pi(_pi_call('u0', tool, {'code': 'async (page) => { await page.click("#submit"); }'}))
+        self.assertEqual(clean_rep['status'], 'clean')
+        self.assertFalse(clean_rep['policy_review_required'])
+
+        # Page evaluation via evaluateAll and page.evaluate -> confirmed
+        for js in (
+            'async (page) => await page.locator("li").evaluateAll(els => els.map(e => e.textContent))',
+            'async (page) => await page.evaluate(() => document.title)',
+        ):
+            with self.subTest(eval_js=js):
+                rep = compliance.audit_pi(_pi_call('u1', tool, {'code': js}))
+                self.assertEqual(rep['status'], 'review_required')
+                self.assertEqual(rep['counts']['page_evaluation'], {'confirmed': 1, 'attempted': 0, 'indeterminate': 0})
+                self.assertEqual(rep['counts']['filesystem'], {'confirmed': 0, 'attempted': 0, 'indeterminate': 0})
+                self.assertEqual(rep['events'][0]['kind'], 'js_page_eval')
+                self.assertEqual(rep['events'][0]['tool'], tool)
+
+        # Filesystem access via require('fs') and fs.writeFileSync -> confirmed
+        for js in (
+            'async (page) => { const fs = require("fs"); return fs.readdirSync("."); }',
+            'async (page) => { fs.writeFileSync("/tmp/out.txt", "data"); }',
+        ):
+            with self.subTest(fs_js=js):
+                rep = compliance.audit_pi(_pi_call('u2', tool, {'code': js}))
+                self.assertEqual(rep['status'], 'review_required')
+                self.assertEqual(rep['counts']['filesystem'], {'confirmed': 1, 'attempted': 0, 'indeterminate': 0})
+                self.assertEqual(rep['counts']['page_evaluation'], {'confirmed': 0, 'attempted': 0, 'indeterminate': 0})
+
+        # Attempted on tool error and on timeout / in-flight truncation
+        err_rep = compliance.audit_pi(_pi_call(
+            'u3', tool, {'code': 'async (page) => await page.evaluate(() => 1)'},
+            is_error=True, result_text='Error: execution failed',
+        ))
+        self.assertEqual(err_rep['counts']['page_evaluation'], {'confirmed': 0, 'attempted': 1, 'indeterminate': 0})
+
+        timeout_rep = compliance.audit_pi(_pi_call(
+            'u4', tool, {'code': 'async (page) => { fs.writeFileSync("a.txt", "x"); }'},
+            is_error=False, result_text='Error: execution timed out',
+        ))
+        self.assertEqual(timeout_rep['counts']['filesystem'], {'confirmed': 0, 'attempted': 1, 'indeterminate': 0})
+
+        inflight_rep = compliance.audit_pi(_pi_call(
+            'u5', tool, {'code': 'async (page) => await page.evaluate(() => 1)'},
+            include_end=False,
+        ))
+        self.assertEqual(inflight_rep['counts']['page_evaluation'], {'confirmed': 0, 'attempted': 1, 'indeterminate': 0})
+
+        # Indeterminate on missing start metadata (start without args, no message_end fallback)
+        no_args = [
+            {'type': 'tool_execution_start', 'toolCallId': 'u6', 'toolName': tool},
+            {'type': 'tool_execution_end', 'toolCallId': 'u6', 'toolName': tool, 'isError': False},
+        ]
+        indet_rep = compliance.audit_pi(no_args)
+        self.assertEqual(indet_rep['counts']['page_evaluation'], {'confirmed': 0, 'attempted': 0, 'indeterminate': 1})
+        self.assertEqual(indet_rep['counts']['filesystem'], {'confirmed': 0, 'attempted': 0, 'indeterminate': 1})
+        self.assertTrue(all(e['kind'] == 'missing_start_metadata' for e in indet_rep['events']))
 
 
 class FilesystemAuditTests(unittest.TestCase):

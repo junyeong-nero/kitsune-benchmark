@@ -24,7 +24,9 @@ SHELL_TOOLS = frozenset({'bash', 'shell', 'run_shell', 'execute_shell', 'termina
 PYTHON_TOOLS = frozenset({
     'browser_run_python', 'run_python', 'python', 'exec_python', 'execute_python', 'kitsune_run_python',
 })
-JS_TOOLS = frozenset({'browser_run_code', 'run_code', 'run_js', 'execute_js'})
+JS_TOOLS = frozenset({
+    'browser_run_code', 'browser_run_code_unsafe', 'run_code', 'run_code_unsafe', 'run_js', 'execute_js',
+})
 
 PY_EVAL_METHODS = frozenset({
     'evaluate', 'evaluate_all', 'evaluateAll', 'evaluate_handle', 'evaluateHandle',
