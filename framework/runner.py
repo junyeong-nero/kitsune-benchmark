@@ -1,10 +1,14 @@
 """Execute one WebArena-Pro cell; the public matrix entry point is benchmark.py."""
 from contextlib import contextmanager
+import csv
+import io
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -25,6 +29,183 @@ KEEP = {'HOME','PATH','TMPDIR','LANG','USER','SHELL'}
 KEEP_WINDOWS = {'USERPROFILE','HOMEDRIVE','HOMEPATH','APPDATA','LOCALAPPDATA','PROGRAMDATA','TEMP','TMP','SYSTEMROOT',
                 'SYSTEMDRIVE','WINDIR','COMSPEC','PATHEXT','USERNAME'}
 PROBE_TIMEOUT = 30  # seconds for `BENCH_WAP_SSH true`; a lost site host otherwise hangs prepare for up to 900 s
+WINDOWS_ACL_TIMEOUT = 15  # seconds for `whoami` / `icacls` boundary calls
+# Deny write and delete-child (inherited by files/subdirs) while keeping READ/EXECUTE and WRITE_DAC intact
+# so the unprivileged directory owner can always remove the deny ACE via `/remove:d` during teardown.
+WINDOWS_DENY_PERMS = '(OI)(CI)(W,DC)'
+_WINDOWS_SID_RE = re.compile(r'^S-1-\d+(?:-\d+)+$')
+_WINDOWS_UNSAFE_PRINCIPAL_RE = re.compile(r'[:(),;/\\*?"\'<>|&`$\x00-\x1f\x7f]')
+
+
+def _os_name():
+    return os.name
+
+
+def _warn_workdir_boundary(message):
+    print(f'warning: {message}', file=sys.stderr)
+
+
+def _parse_whoami_sid(output):
+    if '\x00' in output:
+        return None
+    try:
+        for row in csv.reader(io.StringIO(output)):
+            if len(row) >= 2:
+                candidate = row[1].strip()
+                if _WINDOWS_SID_RE.fullmatch(candidate):
+                    return candidate
+    except csv.Error:
+        return None
+    return None
+
+
+def _valid_windows_token(value):
+    token = (value or '').strip()
+    if not token or len(token) > 256:
+        return None
+    if token[0] in '*-/\\' or _WINDOWS_UNSAFE_PRINCIPAL_RE.search(token):
+        return None
+    return token
+
+
+def _windows_current_principal():
+    """Resolve the current Windows user as `*<SID>` via whoami, falling back to validated env vars."""
+    try:
+        proc = subprocess.run(
+            ['whoami', '/user', '/fo', 'csv', '/nh'],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            errors='replace',
+            timeout=WINDOWS_ACL_TIMEOUT,
+            shell=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        proc = None
+    if proc is not None and proc.returncode == 0 and proc.stdout:
+        sid = _parse_whoami_sid(proc.stdout)
+        if sid:
+            return f'*{sid}'
+    user = _valid_windows_token(os.environ.get('USERNAME', ''))
+    if not user:
+        return None
+    raw_domain = os.environ.get('USERDOMAIN', '')
+    if raw_domain.strip():
+        domain = _valid_windows_token(raw_domain)
+        if not domain:
+            return None
+        return f'{domain}\\{user}'
+    return user
+
+
+def _clear_windows_readonly(workdir):
+    """Best-effort clear of Windows read-only attributes before TemporaryDirectory cleanup."""
+    try:
+        os.chmod(workdir, 0o700)
+    except OSError:
+        pass
+    try:
+        for child in workdir.rglob('*'):
+            try:
+                if child.is_symlink():
+                    continue
+                os.chmod(child, 0o700)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
+def _lock_agent_workdir(agent_workdir):
+    """Enforce a write-restricted boundary on agent_workdir before launching the agent.
+
+    Returns an opaque lock state for `_unlock_agent_workdir`, or None when locking was skipped or failed.
+    """
+    workdir = agent_workdir if isinstance(agent_workdir, Path) else Path(agent_workdir)
+    platform = _os_name()
+    if platform == 'posix':
+        wrapper = workdir / 'browser'
+        if wrapper.exists():
+            wrapper.chmod(0o500)
+        workdir.chmod(0o500)
+        return {'platform': 'posix'}
+    if platform == 'nt':
+        principal = _windows_current_principal()
+        if not principal:
+            _warn_workdir_boundary('windows agent workdir lock skipped (principal unavailable)')
+            return None
+        cmd = ['icacls', str(workdir), '/deny', f'{principal}:{WINDOWS_DENY_PERMS}']
+        try:
+            proc = subprocess.run(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=WINDOWS_ACL_TIMEOUT,
+                shell=False,
+            )
+        except FileNotFoundError:
+            _warn_workdir_boundary('windows agent workdir lock skipped (icacls unavailable)')
+            return None
+        except (OSError, subprocess.SubprocessError) as exc:
+            _warn_workdir_boundary(f'windows agent workdir lock failed ({type(exc).__name__})')
+            return None
+        except BaseException:
+            # Best-effort idempotent teardown if interrupted while icacls /deny may already have written the ACE.
+            _unlock_agent_workdir(workdir, {'platform': 'nt', 'principal': principal})
+            raise
+        if proc.returncode != 0:
+            _warn_workdir_boundary(f'windows agent workdir lock failed (exit {proc.returncode})')
+            return None
+        return {'platform': 'nt', 'principal': principal}
+    return None
+
+
+def _unlock_agent_workdir(agent_workdir, lock_state):
+    """Restore agent_workdir permissions before TemporaryDirectory cleanup."""
+    if not lock_state:
+        return
+    workdir = agent_workdir if isinstance(agent_workdir, Path) else Path(agent_workdir)
+    platform = lock_state.get('platform')
+    if platform == 'posix':
+        if workdir.exists():
+            workdir.chmod(0o700)
+            wrapper = workdir / 'browser'
+            if wrapper.exists():
+                wrapper.chmod(0o700)
+        return
+    if platform == 'nt':
+        principal = lock_state.get('principal')
+        if principal and workdir.exists():
+            cmd = ['icacls', str(workdir), '/remove:d', principal]
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=WINDOWS_ACL_TIMEOUT,
+                    shell=False,
+                )
+            except FileNotFoundError:
+                _warn_workdir_boundary('windows agent workdir unlock skipped (icacls unavailable)')
+            except (OSError, subprocess.SubprocessError) as exc:
+                _warn_workdir_boundary(f'windows agent workdir unlock failed ({type(exc).__name__})')
+            else:
+                if proc.returncode != 0:
+                    _warn_workdir_boundary(f'windows agent workdir unlock failed (exit {proc.returncode})')
+        if workdir.exists():
+            _clear_windows_readonly(workdir)
+
+
+@contextmanager
+def agent_workdir_boundary(agent_workdir):
+    """Lock agent_workdir against writes for the duration of an agent run and always restore on exit."""
+    lock_state = _lock_agent_workdir(agent_workdir)
+    try:
+        yield lock_state
+    finally:
+        _unlock_agent_workdir(agent_workdir, lock_state)
 
 
 @contextmanager
@@ -97,7 +278,7 @@ def attempt(cell, task, settings, executable, log):
         folder = Path(tmp)
         harness_dir = folder / 'harness'
         harness_dir.mkdir(mode=0o700)
-        if os.name == 'posix':
+        if _os_name() == 'posix':
             harness_dir.chmod(0o700)
         agent_workdir = folder / 'agent'
         agent_workdir.mkdir(mode=0o700)
@@ -117,14 +298,13 @@ def attempt(cell, task, settings, executable, log):
                                           workdir=agent_workdir) as surfaced:
                 sites = '\n'.join(f'- {s}: {urls[s]}' for s in task['sites'])
                 prompt = f'{surfaced[1]}\n\nTask websites:\n{sites}\nRules: {POLICY}\nTask: {task["intent"]}\n{FINISH}'
-                if os.name == 'posix':
-                    agent_workdir.chmod(0o500)
-                with step('agent'):
+                with agent_workdir_boundary(agent_workdir), step('agent'):
                     stdout, stderr, rc, expired, seconds = agent(
                         cell['harness'], executable, cell['model'], surfaced, prompt, agent_workdir, cell['timeout'])
         finally:
-            if os.name == 'posix':
-                agent_workdir.chmod(0o700)
+            if _os_name() == 'posix':
+                if agent_workdir.exists():
+                    agent_workdir.chmod(0o700)
                 wrapper = agent_workdir / 'browser'
                 if wrapper.exists():
                     wrapper.chmod(0o700)
