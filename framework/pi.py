@@ -57,8 +57,8 @@ def _provider_extensions(model):
     return exts
 
 
-def command(executable, model, servers, env, prompt, folder):
-    agent_dir = prepare_agent_dir(folder, servers)
+def command(executable, model, servers, env, prompt, folder, agent_root=None):
+    agent_dir = prepare_agent_dir(agent_root or folder, servers)
     for key, value in os.environ.items():
         if key in FORWARD_EXACT or key.endswith('_API_KEY'):
             env[key] = value

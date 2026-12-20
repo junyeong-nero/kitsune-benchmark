@@ -69,12 +69,13 @@ def wap_core(*args):
     return json.loads(run_group(cmd, 900).strip().splitlines()[-1])
 
 
-def agent(harness, executable, model, surfaced, prompt, folder, timeout):
+def agent(harness, executable, model, surfaced, prompt, folder, timeout, harness_dir=None):
     if harness != 'pi':
         raise ValueError(f'Unsupported harness: {harness}')
     servers, _ = surfaced
     env = {k: v for k, v in os.environ.items() if k in KEEP | KEEP_WINDOWS}
-    cmd = pi.command(executable, model, servers, env, prompt, folder)
+    agent_root = harness_dir or (folder.parent / 'harness' if folder.name == 'agent' and (folder.parent / 'harness').is_dir() else folder)
+    cmd = pi.command(executable, model, servers, env, prompt, folder, agent_root=agent_root)
     start = time.monotonic()
     proc = subprocess.Popen(cmd, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, encoding='utf-8', errors='replace', **GROUP)
@@ -94,22 +95,39 @@ def agent(harness, executable, model, surfaced, prompt, folder, timeout):
 def attempt(cell, task, settings, executable, log):
     with tempfile.TemporaryDirectory(prefix='browser-bench-') as tmp, launch() as launch_url:
         folder = Path(tmp)
-        state = (f'/tmp/wap-bench/{folder.name}' if os.environ.get('BENCH_WAP_SSH') else str(folder / 'wap'))
+        harness_dir = folder / 'harness'
+        harness_dir.mkdir(mode=0o700)
+        if os.name == 'posix':
+            harness_dir.chmod(0o700)
+        agent_workdir = folder / 'agent'
+        agent_workdir.mkdir(mode=0o700)
+        state = (f'/tmp/wap-bench/{folder.name}' if os.environ.get('BENCH_WAP_SSH') else str(harness_dir / 'wap'))
         with step('ssh_probe'):
             ssh_probe()
         with step('prepare'):
             prep = wap_core('prepare', task['task_id'], state)
         urls = prep['urls']; states = {}
         for site, storage in prep['states'].items():
-            states[site] = folder / f'{site}.json'
+            states[site] = harness_dir / f'{site}.json'
             states[site].write_text(json.dumps(storage))
         login = dict(states=states, urls=urls, credentials=prep['credentials'], launch=launch_url)
         # An error while entering surface() is the sign-in; one inside its body is the agent's.
-        with step('sign_in'), surface(cell['arm'], settings, folder, urls[task['sites'][0]], login) as surfaced, \
-                step('agent'):
-            sites = '\n'.join(f'- {s}: {urls[s]}' for s in task['sites'])
-            prompt = f'{surfaced[1]}\n\nTask websites:\n{sites}\nRules: {POLICY}\nTask: {task["intent"]}\n{FINISH}'
-            stdout, stderr, rc, expired, seconds = agent(cell['harness'], executable, cell['model'], surfaced, prompt, folder, cell['timeout'])
+        try:
+            with step('sign_in'), surface(cell['arm'], settings, harness_dir, urls[task['sites'][0]], login,
+                                          workdir=agent_workdir) as surfaced:
+                sites = '\n'.join(f'- {s}: {urls[s]}' for s in task['sites'])
+                prompt = f'{surfaced[1]}\n\nTask websites:\n{sites}\nRules: {POLICY}\nTask: {task["intent"]}\n{FINISH}'
+                if os.name == 'posix':
+                    agent_workdir.chmod(0o500)
+                with step('agent'):
+                    stdout, stderr, rc, expired, seconds = agent(
+                        cell['harness'], executable, cell['model'], surfaced, prompt, agent_workdir, cell['timeout'])
+        finally:
+            if os.name == 'posix':
+                agent_workdir.chmod(0o700)
+                wrapper = agent_workdir / 'browser'
+                if wrapper.exists():
+                    wrapper.chmod(0o700)
         log.write_text(stdout + ('\n# stderr\n' + stderr if stderr else ''), encoding='utf-8')
         summary = transcript.summarize(cell['harness'], stdout)
         answer = summary.get('final_answer') or ''

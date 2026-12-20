@@ -215,6 +215,63 @@ python3 benchmark.py --execute --model anthropic/claude-opus-5-5:high  # overrid
 
 The [task manifest](../testset/webarena-pro.json) gives the selection criteria.
 
+## Policy compliance and execution boundary
+
+Every cell transcript is audited by `framework/compliance.py` for two policy rules across all arms (CLI `./browser`,
+Kitsune Python, Playwright `browser_run_code`, and MCP tools):
+
+- **`page_evaluation` (#190):** direct eval MCP tools (`evaluate_script`, `browser_evaluate`, `eval`,
+  `Runtime.evaluate`, `execute_script`) and code-embedded page evaluation calls (`page.evaluate`, `frame.evaluate`,
+  `locator.evaluate`, `evaluateAll`, `evaluateHandle`, `$eval`, `$$eval`, `eval_on_selector`,
+  `cdp("Runtime.evaluate", ...)`, `b.eval`, `t.eval`, `tab.eval`, `page.addScriptTag`, `page.addInitScript`).
+  Harmless mentions in strings/comments and non-invoked property checks (e.g. `typeof page.evaluate`,
+  `locator.textContent()`, `page.title()`, `t.info()`) are not flagged.
+- **`filesystem` (#208):** agent-authored file access in Python (`open`, `io.open`, `codecs.open`, `pathlib.Path`
+  operations, `os.*` file operations, `shutil.*`, `tempfile.*`, `sqlite3.connect` except `:memory:`, `fileinput`, and
+  dynamic imports/reflection such as `__import__`, `importlib.import_module`, `getattr(builtins, ...)`), JavaScript
+  (`require('fs')`/`node:fs`/`fs/promises`, `import('fs')`, `fs.*`, `Deno.write*`/`read*`, `Bun.write`/`file`), and
+  shell (`bash` commands other than `./browser '<js>'`, redirections `>`/`>>`/`<`, file utilities).
+
+Each finding is paired strictly by `toolCallId` and classified into a non-overlapping per-(call, rule) status separate
+from `tool_errors`:
+
+- **`confirmed`:** statically clear forbidden operation whose tool call completed without error or interruption.
+- **`attempted`:** statically clear forbidden operation whose tool call errored, timed out, hit an operation limit
+  (`script_operation_limit`, `script_timeout`), or was aborted/unpaired without a `tool_execution_end`.
+- **`indeterminate`:** dynamic or unresolvable target (e.g. `getattr(t, name)(...)`, `obj[fn](...)`, dynamic import
+  variable), optional call with unconfirmed execution (`page.evaluate?.(...)`), or an eval tool end seen without start
+  arguments/metadata.
+
+Compliance diagnostics are strictly sanitized: `results.jsonl` and exported CSVs record only counts, status
+(`clean` | `review_required`), `policy_review_required`, null-device exception counts, and safe event metadata
+(`rule`, `status`, `kind`, `tool`, `tool_call_id`)—never file paths, code snippets, shell commands, URLs, cookies,
+credentials, or page data. Raw grades (`score`, `graded`, `status`) and `tool_errors` are never altered.
+
+**Comparable agent boundary**
+
+- Each attempt separates harness-owned state (`wap/`, `<site>.json`, `storage-state.json`, and `pi-agent/` with
+  `auth.json` and `mcp.json`) under a private `harness/` directory (`0o700`) from the agent subprocess working
+  directory `agent/`.
+- Before launching the agent on POSIX, `agent/` is locked read-only (`0o500`)—empty for MCP arms, and containing only
+  the read-only executable `./browser` wrapper (`0o500`) for CLI arms (`aside`, `egolite`)—then restored to `0o700`
+  before cleanup. Harness setup and teardown calls (`pre_login`, `aside_target`, `wap_login.js`, cookie expiry, `close`)
+  run outside the agent transcript.
+
+**Documented unavoidable exceptions**
+
+- **Null device:** writes/redirections to `/dev/null`, `os.devnull`, or `NUL`/`nul` (including `2>/dev/null` or
+  `>/dev/null` on `./browser '...'`) are recorded under `exceptions.null_device` rather than counted as filesystem
+  violations.
+- **CLI wrapper:** invoking `./browser '<js>'` in CLI arms (`aside`, `egolite`) is authorized; its JavaScript argument
+  is still audited for both `page_evaluation` and `filesystem`.
+- **Runtime `TMPDIR`/IPC:** OS temp directories and local IPC sockets/pipes used internally by the browser runtime,
+  MCP server, or Pi harness are outside agent-authored code.
+
+**Review before pooling:** any cell with `policy_review_required: true` must be reviewed and separated rather than
+silently pooled into comparative numbers. `summary.py` prints `policy_review: N` whenever a group contains flagged
+cells, exports compliance columns alongside unchanged raw grades, and supports `--exclude-flagged` to exclude flagged
+cells from aggregated summary output.
+
 ## Windows agent host
 
 The agent, the browsers and the MCP servers run on Windows; the sites stay on a Linux Docker host (a Codespace works).
@@ -255,5 +312,6 @@ uv run --no-project python benchmark.py --execute --arm playwright --arm kitsune
 
 ```sh
 python3 summary.py runs/<timestamp>/results.jsonl --csv metrics.csv  # summary + shareable metrics, no transcripts
+python3 summary.py metrics.csv --exclude-flagged                     # exclude policy_review_required cells from aggregates
 python3 -m unittest discover -s tests -v                             # offline; no agent, browser or credentials
 ```
