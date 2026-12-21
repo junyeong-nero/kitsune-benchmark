@@ -134,6 +134,56 @@ class FigureAndReportTests(unittest.TestCase):
         self.assertIn('not billed dollar cost', neon_md)
         self.assertIn('not equivalent units of work', neon_md)
 
+    def test_2026_12_21_neon_high_svg_metrics_and_v2_header(self):
+        name = '2026-12-21-webarena-pro-grouped'
+        fig = self.figure.FIGURES[name]
+        rendered = self.figure.render(self.figure.load(fig), fig)
+        published = (ROOT / f'docs/assets/{name}.svg').read_text(encoding='utf-8')
+        self.assertEqual(rendered, published)
+        root = ET.fromstring(published)
+        self.assertEqual(root.attrib['width'], str(self.figure.W))
+
+        expected = {
+            'kitsune': (10, 18, 0, '415k', '20.4'),
+            'chrome-devtools': (9, 18, 1, '2582k', '43.2'),
+            'playwright': (8, 18, 2, '2358k', '54.5'),
+            'mozilla': (6, 18, 8, '1965k', '71.8'),
+            'aside': (8, 17, 0, '674k', '20.8'),
+            'egolite': (9, 18, 1, '891k', '20.1'),
+        }
+        summaries = self.figure.load(fig)
+        flat = {arm: stats for group in summaries for arm, stats in group.items()}
+        self.assertEqual(set(flat), set(expected))
+        for arm, (passed, attempts, timeouts, input_k, calls) in expected.items():
+            stats = flat[arm]
+            self.assertEqual((stats['pass'], stats['attempts'], stats['timeouts']), (passed, attempts, timeouts))
+            self.assertEqual(f'{stats["mean_input_tokens"] / 1000:.0f}k', input_k)
+            self.assertEqual(f'{stats["mean_tool_calls"]:.1f}', calls)
+
+        # Intuitive v2 header elements and timeout badges.
+        for token in (
+            'TASKS PASSED ↑',
+            'higher is better · timeouts',
+            'MEAN INPUT TOKENS ↓',
+            'lower is better · cache-inclusive',
+            'MEAN TOOL CALLS ↓',
+            'lower is better · per attempt',
+            'antigravity-gemini-4-neon:high',
+            'main (8f8841e)',
+            '0/107 flagged',
+            '1 TO',
+            '2 TO',
+            '8 TO',
+        ):
+            self.assertIn(token, published)
+
+        # Report and README link to the new figure and report.
+        report = (ROOT / 'docs/results/2026-12-21-webarena-pro-six-arm-pi-neon-high.md').read_text(encoding='utf-8')
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        self.assertIn('2026-12-21-webarena-pro-grouped.svg', report)
+        self.assertIn('2026-12-21-webarena-pro-grouped.svg', readme)
+        self.assertIn('2026-12-21-webarena-pro-six-arm-pi-neon-high.md', readme)
+
 
 if __name__ == '__main__':
     unittest.main()

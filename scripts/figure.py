@@ -139,6 +139,43 @@ FIGURES = {
                   'Aside is 8 of 17: sign-in failed on wap-227 (shared localhost cookie). wap-057 (firefly) and wap-171 (nextcloud) excluded: arm64 Rosetta PHP segfault.',
                   'Sites ran locally in Colima (macOS arm64); grading uses backend state and exact answers (no LLM judge). One repeat does not isolate wap-204 cause.'],
     },
+    '2026-12-21-webarena-pro-grouped': {
+        'header_style': 'v2',
+        'title': 'WebArena-Pro, 18 tasks on 16 sites (Pi / antigravity-gemini-4-neon:high): Kitsune main (8f8841e), '
+                 'Chrome DevTools MCP, Playwright MCP, mozilla/firefox-mcp, Aside and EgoLite (2026-12-21)',
+        'groups': [
+            ('2026-12-21-webarena-pro-six-arm-pi-neon-high.csv', 'pi',
+             ['kitsune', 'chrome-devtools', 'playwright', 'mozilla'],
+             'MCP SERVERS', 'headless browser, a fresh profile per attempt'),
+            ('2026-12-21-webarena-pro-six-arm-pi-neon-high.csv', 'pi', ['aside', 'egolite'],
+             'AGENTIC BROWSERS', 'same day · their own Chromium apps on an existing profile'),
+        ],
+        'excluded': {('aside', 'wap-227')}, 'include_partial': True,
+        'arm_modes': {
+            'kitsune': 'Python scripts · main (8f8841e)',
+            'playwright': '25 tools · Playwright (0 code)',
+            'egolite': 'JavaScript via CLI · EgoLite 0.6.5',
+        },
+        'tag': 'KITSUNE BENCHMARK · WEBARENA-PRO · 2026-12-21',
+        'tag_width': 532,
+        'headline': 'Kitsune led at 10/18 passed — up to 6.2× less input.',
+        'subtitle': '6 browser tools on 18 WebArena-Pro tasks (16 sites) · graded by backend state &amp; exact answers',
+        'meta_chips': [
+            ('MODEL', 'Pi 1.10.0 · antigravity-gemini-4-neon:high', 350),
+            ('KITSUNE', 'main (8f8841e)', 192),
+            ('BUDGET', '600s · 1 repeat', 180),
+            ('POLICY', '0/107 flagged', 174),
+        ],
+        'input': (3_000_000, 1_000_000), 'calls': (80, 20),
+        'finding': ('Kitsune led under Neon high (0 timeouts):', ' 10/18 passed at 415k mean cache-inclusive input (177 s median), lowest across all 6 arms.',
+                    'Thinking high increased timeouts on other arms (12 total vs 5 on medium); other MCPs used 4.7×–6.2× Kitsune\'s input on 17 common tasks.'),
+        'notes': ['Means per attempt across all graded cells; input is cache-inclusive (input + cacheWrite + cacheRead), not billed dollar cost. One repeat; 600 s timeout.',
+                  'Pins: Kitsune main (8f8841e), Chrome DevTools MCP 1.16.0 (Chrome 160), Playwright MCP 0.0.87, mozilla/firefox-mcp 0.11.2 (cd3bc80), Aside 2.26.1213, EgoLite 0.6.5.39.',
+                  'Execution modes (#191): Kitsune/Aside/EgoLite run code; Playwright made 0 browser_run_code_unsafe calls (single-action on Neon); calls are not equivalent units.',
+                  'Timeouts (EgoLite 1, Chrome DT 1, Playwright 2, mozilla 8) include Pi partial-stream (lower bound); excl. TO: Chrome DT 2,401k, Playwright 2,083k, mozilla 800k.',
+                  'Policy compliance (#190/#208): 0/107 graded cells flagged across all 6 arms. Aside excludes wap-227 (sign-in failed twice on shared localhost cookie).',
+                  'wap-057 (firefly) and wap-171 (nextcloud) excluded: arm64 Rosetta PHP segfault on local Colima. Grading uses backend state and exact answers (no LLM judge).'],
+    },
 }
 
 
@@ -155,9 +192,12 @@ def icon(name, x, y, size, color=None):
     return f'<g transform="translate({x} {y}) scale({size / view:g})"{attrs}>{inner}</g>'
 
 
-def header(x, y, icon_name, label):
-    return icon(icon_name, x, y - 17, 22, MUTED) + \
+def header(x, y, icon_name, label, sublabel=None):
+    out = icon(icon_name, x, y - 17, 22, MUTED) + \
         f'<text x="{x + 30}" y="{y}" fill="{MUTED}" font-size="13" font-weight="700" letter-spacing="1.2">{label}</text>'
+    if sublabel:
+        out += f'<text x="{x + 30}" y="{y + 17}" fill="#7f9f94" font-size="11.5">{sublabel}</text>'
+    return out
 
 
 def summarize(rows, harness, tasks=None, excluded=(), cost_exclude=(), include_partial=False):
@@ -171,6 +211,7 @@ def summarize(rows, harness, tasks=None, excluded=(), cost_exclude=(), include_p
         cost = [r for r in g if r['task'] not in cost_exclude
                 and (include_partial or r.get('usage_source') != 'partial_stream')]
         out[arm] = {'attempts': len(g), 'pass': sum(r['status'] == 'pass' for r in g),
+                    'timeouts': sum(r.get('status') == 'error' and r.get('error') == 'timeout' for r in g),
                     'mean_input_tokens': sum(int(r['input']) for r in cost) / len(cost),
                     'mean_tool_calls': sum(int(r['tool_calls']) for r in cost) / len(cost)}
     return out
@@ -215,21 +256,38 @@ def render(summaries, spec):
            '<linearGradient id="fox"><stop stop-color="#f58b42"/><stop offset="1" stop-color="#ffc36d"/></linearGradient></defs>',
            f'<rect width="{W}" height="{height}" rx="28" fill="url(#bg)"/>',
            '<g font-family="Arial, Helvetica, sans-serif">']
+    v2 = spec.get('header_style') == 'v2'
     # Title block.
-    out += [f'<rect x="{LEFT}" y="38" width="404" height="32" rx="16" fill="#173c39" stroke="#46635a"/>',
+    tag_w = spec.get('tag_width', 404)
+    out += [f'<rect x="{LEFT}" y="38" width="{tag_w}" height="32" rx="16" fill="#173c39" stroke="#46635a"/>',
             '<circle cx="66" cy="54" r="5" fill="#b8d89d"/>',
             f'<text x="82" y="59.5" fill="#c9ddba" font-size="14" letter-spacing="2">{spec["tag"]}</text>',
-            f'<text x="{LEFT}" y="122" fill="{CREAM}" font-size="38" font-weight="700">{spec["headline"]}</text>',
-            f'<text x="{LEFT}" y="156" fill="#b5ccc1" font-size="18">{spec["subtitle"]}</text>',
+            f'<text x="{LEFT}" y="122" fill="{CREAM}" font-size="{36 if v2 else 38}" font-weight="700">{spec["headline"]}</text>',
+            f'<text x="{LEFT}" y="156" fill="#b5ccc1" font-size="{17 if v2 else 18}">{spec["subtitle"]}</text>',
             icon('arm-kitsune', RIGHT - 60 * (1 - ARM_PAD), 38 - 60 * ARM_PAD, 60)]
-    # The agent, aligned to the input bar column. One harness, so no swatch: each arm has its own colour.
-    out.append(f'<text x="{COL_INPUT[0]}" y="209" fill="#d3ded0" font-size="15">{spec["legend"]}</text>')
-    # Column headers.
-    y = ROW_TOP - 22
-    out += [f'<text x="{COL_TOOL[0]}" y="{y}" fill="{MUTED}" font-size="13" font-weight="700" letter-spacing="1.2">TOOL</text>',
-            header(COL_PASS[0], y, 'metric-success', 'TASKS PASSED'),
-            header(COL_INPUT[0], y, 'metric-tokens', 'INPUT TOKENS / ATTEMPT'),
-            header(COL_CALLS[0], y, 'metric-tools', 'TOOL CALLS / ATTEMPT')]
+    if v2:
+        cx = LEFT
+        for key, val, cw in spec['meta_chips']:
+            out += [f'<rect x="{cx}" y="176" width="{cw}" height="30" rx="8" fill="#133432" stroke="#36574f"/>',
+                    f'<text x="{cx + 12}" y="195.5" font-size="13"><tspan fill="#8fb3a4" font-weight="700" '
+                    f'letter-spacing="0.8">{key}</tspan><tspan fill="#e6f0e8">  {val}</tspan></text>']
+            cx += cw + 12
+        out.append(f'<path d="M{LEFT} 224 H{RIGHT}" stroke="{LINE}" stroke-width="1"/>')
+        y = ROW_TOP - 42
+        out += [f'<text x="{COL_TOOL[0]}" y="{y}" fill="{MUTED}" font-size="13" font-weight="700" letter-spacing="1.2">TOOL</text>',
+                f'<text x="{COL_TOOL[0]}" y="{y + 17}" fill="#7f9f94" font-size="11.5">execution mode</text>',
+                header(COL_PASS[0], y, 'metric-success', 'TASKS PASSED ↑', 'higher is better · timeouts'),
+                header(COL_INPUT[0], y, 'metric-tokens', 'MEAN INPUT TOKENS ↓', 'lower is better · cache-inclusive'),
+                header(COL_CALLS[0], y, 'metric-tools', 'MEAN TOOL CALLS ↓', 'lower is better · per attempt')]
+    else:
+        # The agent, aligned to the input bar column. One harness, so no swatch: each arm has its own colour.
+        out.append(f'<text x="{COL_INPUT[0]}" y="209" fill="#d3ded0" font-size="15">{spec["legend"]}</text>')
+        # Column headers.
+        y = ROW_TOP - 22
+        out += [f'<text x="{COL_TOOL[0]}" y="{y}" fill="{MUTED}" font-size="13" font-weight="700" letter-spacing="1.2">TOOL</text>',
+                header(COL_PASS[0], y, 'metric-success', 'TASKS PASSED'),
+                header(COL_INPUT[0], y, 'metric-tokens', 'INPUT TOKENS / ATTEMPT'),
+                header(COL_CALLS[0], y, 'metric-tools', 'TOOL CALLS / ATTEMPT')]
     # Grid lines over each group's rows and axis ticks, drawn under the bars.
     ticks = [(COL_INPUT[0] + v / input_max * INPUT_SCALE, f'{v // 1000}k') for v in range(0, input_max + 1, input_step)]
     ticks += [(COL_CALLS[0] + v / calls_max * CALLS_SCALE, str(v)) for v in range(0, calls_max + 1, calls_step)]
@@ -260,6 +318,11 @@ def render(summaries, spec):
             out += [f'<rect x="{COL_PASS[0]}" y="{y:g}" width="64" height="{BAR_H}" rx="10" fill="#173b36" stroke="#46635a"/>',
                     f'<text x="{COL_PASS[0] + 32}" y="{text_y:g}" fill="{CREAM}" font-size="14" font-weight="700" '
                     f'text-anchor="middle">{v["pass"]}/{v["attempts"]}</text>']
+            if v2 and v.get('timeouts'):
+                out += [f'<rect x="{COL_PASS[0] + 72}" y="{y:g}" width="48" height="{BAR_H}" rx="10" fill="{ALERT}" '
+                        f'fill-opacity="0.16" stroke="{ALERT}" stroke-opacity="0.55"/>',
+                        f'<text x="{COL_PASS[0] + 96}" y="{text_y:g}" fill="{ALERT}" font-size="12" font-weight="700" '
+                        f'text-anchor="middle">{v["timeouts"]} TO</text>']
             w = v['mean_input_tokens'] / input_max * INPUT_SCALE
             out += [f'<rect x="{COL_INPUT[0]}" y="{y:g}" width="{w:.1f}" height="{BAR_H}" rx="4" fill="{color}"/>',
                     f'<text x="{COL_INPUT[0] + w + 8:.1f}" y="{text_y:g}" fill="{CREAM}" font-size="14" font-weight="700">'
