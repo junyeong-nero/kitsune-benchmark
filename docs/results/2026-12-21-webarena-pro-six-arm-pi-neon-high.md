@@ -128,6 +128,64 @@ counts are provider token counters, not billed dollar cost.
 
 *Excluded on arm64 host:* `wap-057` (`firefly`) and `wap-171` (`nextcloud`).
 
+## Kitsune transcript review: `main (8f8841e)`
+
+All 18 starts logged `ready 8f8841e`. Paired tool starts and ends in the private Pi transcripts agree with each
+attempt's results: 367 calls, 33 errors (14 on passes, 19 on non-passes). This is a review of the original run,
+not a rerun on `v0.9.3 (4355008)`. No grades changed. Call numbers below are one-based within each attempt.
+
+### What blocked full credit?
+
+Each non-pass has a previously reported evaluation concern. These observations do **not** establish eight false negatives.
+
+| Task | Evidence from this attempt | Existing discussion |
+| --- | --- | --- |
+| `001` | The agent reported no way to determine lyric language; no favorites were credited. | [#206](https://github.com/junyeong-nero/kitsune-benchmark/issues/206) |
+| `003` | Visible genre labels did not establish the requested rap classification. The agent abstained. | [#207](https://github.com/junyeong-nero/kitsune-benchmark/issues/207) |
+| `079` | The agent reached checkout with a selection; the backend check required a booking. | [#179](https://github.com/junyeong-nero/kitsune-benchmark/issues/179) |
+| `096` | Replacement role titles differed from the exact strings required by all six checks. The agent also reported deleting rather than deactivating the originals. | [#204](https://github.com/junyeong-nero/kitsune-benchmark/issues/204) |
+| `099` | The service, version and owner were present, but punctuation and an expanded name failed exact match. | [#203](https://github.com/junyeong-nero/kitsune-benchmark/issues/203) |
+| `193` | The agent reported two inline tables after reload; the check required two databases with five properties each. | [#205](https://github.com/junyeong-nero/kitsune-benchmark/issues/205) |
+| `247` | The answer was `Vaud; $32`, not the keyed `Montreal; $203`. A script timed out, not the attempt. | [#180](https://github.com/junyeong-nero/kitsune-benchmark/issues/180) |
+| `261` | Two of three checks passed. The bookmark count was 44, not exactly 42; selector errors alone do not explain the grade. | [#202](https://github.com/junyeong-nero/kitsune-benchmark/issues/202) |
+
+### All tool errors
+
+Count the nested failed operation when present, otherwise the script error. Entries are `task:call(s)`.
+
+| Code | Count | Locations |
+| --- | ---: | --- |
+| `ambiguous_target` | 11 | 042:26,42 · 204:12,19 · 247:6 · 261:5,11,17,19,21,29 |
+| `not_found` | 6 | 003:6 · 042:39 · 099:16 · 204:24 · 261:8,32 |
+| `script_error` | 6 | 001:8 · 003:17,18 · 128:1 · 150:1 · 261:1 |
+| `timeout` | 3 | 003:1 · 128:12 · 227:1 |
+| `stale_ref` | 3 | 003:12 · 142:3 · 150:4 |
+| `not_editable` | 2 | 150:19,22 |
+| `unsupported_selector` | 1 | 099:14 |
+| `script_timeout` | 1 | 247:18 |
+
+- Ambiguity was often protective: `247:6` matched both logout and search. Four of six `261` rejections used link
+  selectors with a shared destination. Do not globally pick the first match. The six Python errors involved query
+  geometry (3), the tab ID (1) and missing or empty wait conditions (2).
+- **Wait diagnostics** ([Kitsune #815](https://github.com/junyeong-nero/kitsune/issues/815)): `003:1` waited 10 s
+  for mixed-case text; the next snapshot showed uppercase. A mock DOM reproduced the generic timeout for case-only
+  differences, not the historical page state. Keep literal matching and improve the diagnostic.
+- **Read checkpoints** ([Kitsune #816](https://github.com/junyeong-nero/kitsune/issues/816)): `247:15–17` received
+  three parallel hints. Call 18 printed only after its loop, hit the deadline and returned no rows. Call 19 revisited
+  the same 19 URLs in order. The first 18 revisits took 32.6 s of bridge navigation time, not necessarily all avoidable.
+
+### Successful attempts: repeated work and edit integrity
+
+- `150` recorded 119 markdown reads and 56 scrolls. The CodeMirror whole-document guard refused two operations.
+  A later click and Backspace removed a return statement with an inline comment (calls 32–33); the agent restored it.
+  Comparing numbered reads before and after reload (16→31, 17→37, 18→28), all three files matched after removing
+  comments, blank lines and line-edge whitespace (82, 137 and 58 nonblank code lines). This is not a compile test
+  or proof that the [rubric](https://github.com/junyeong-nero/kitsune-benchmark/issues/211) checks preservation.
+- `151` issued 131 snapshots in 21 tool calls, including 63 snapshots in calls 15–16 while moving files. `042` made
+  37 queries. Repeated selectors also appeared in `204` (7 layer reads), `227` (7 link reads) and `238` (11 message-list
+  reads). These are internal operations, not separate model turns. State changed between reads; measure redundant
+  results before removing verification steps or caching them.
+
 ## Conditions and reproduction
 
 - **Benchmark commit:** `c8e4a8b` (`benchmark.py`, Pi harness, policy compliance audit + POSIX read-only `agent/` boundary).
