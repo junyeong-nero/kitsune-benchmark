@@ -1,7 +1,8 @@
 # Kitsune browser benchmark
 
-One agent-driven browser benchmark on [WebArena-Pro](https://github.com/McGill-NLP/webarena-pro). It grades what the
-sites actually received, not the agent's reply.
+The main benchmark runs on [WebArena-Pro](https://github.com/McGill-NLP/webarena-pro). Separate
+[MiniWoB++ and VisualWebArena pilots](docs/pilots.md) test individual interactions and visual tasks.
+The matrix and results below are WebArena-Pro only.
 
 | | |
 | --- | --- |
