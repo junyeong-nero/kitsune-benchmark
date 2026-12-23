@@ -1,7 +1,7 @@
 """Plan or run browser pilots outside the WAP matrix."""
 import argparse
 from contextlib import nullcontext
-from importlib import import_module
+from importlib import import_module, metadata
 from importlib.util import find_spec
 import json
 import os
@@ -81,12 +81,22 @@ def attempt(cell, args, executable, out):
         # The CLI surfaces pre-open a tab. Use a disposable landing page so startup does not
         # consume the one-shot task URL or start its timer before Pi takes control.
         with (launch() if cli else nullcontext(url)) as initial, \
-                surface(arm, settings, harness, initial, workdir=work) as tools, runner.agent_workdir_boundary(work):
+                surface(arm, settings, harness, initial, workdir=work, capture_url=url if cli else None) as tools, \
+                runner.agent_workdir_boundary(work):
+            guide = tools[1]
+            if arm == 'mozilla':
+                # --connect-existing already has a dedicated empty page. Avoid a second
+                # browsingContext.create, which can time out even when it creates a tab.
+                guide = (f'The selected about:blank tab was opened for this task. Use navigate_page '
+                         f'to navigate that tab to {url} once, without creating a new page.')
+            if cli or arm == 'mozilla':
+                policy = policy.replace('tabs you did not open', 'tabs other than the designated fixture tab')
             if cli:
                 policy = policy.replace('shell commands', 'shell commands except the supplied ./browser wrapper')
                 intent = (f'The designated fixture tab is on a blank setup page. First navigate that same tab '
-                          f'to {url} once using goto. {intent}')
-            prompt = f'{tools[1]}\nRules: {policy}\nTask: {intent}\n{runner.FINISH}'
+                          f'to {url} once using goto. For visual checks use the task_screenshot tool, not '
+                          f'display(), file paths or screenshot data in shell output. {intent}')
+            prompt = f'{guide}\nRules: {policy}\nTask: {intent}\n{runner.FINISH}'
             stdout, stderr, rc, expired, seconds = runner.agent('pi', executable, cell['model'], tools, prompt,
                                                                 work, cell['timeout'], harness_dir=harness)
         log = out / f'{name}.jsonl'
@@ -103,8 +113,12 @@ def attempt(cell, args, executable, out):
 
 def tool_versions(used):
     versions = {}
-    if used.intersection(arms.MAC_ONLY) and sys.platform != 'darwin':
-        raise ValueError('Aside and EgoLite need macOS; select individual MCP arms with --arm')
+    if used.intersection(arms.MAC_ONLY):
+        if sys.platform != 'darwin':
+            raise ValueError('Aside and EgoLite need macOS; select individual MCP arms with --arm')
+        if find_spec('mcp') is None:
+            raise ValueError('install mcp==1.26.0 in the pilot Python environment for CLI screenshots')
+        versions['cli_image_mcp'] = metadata.version('mcp')
     for arm in sorted(used.intersection(arms.MAC_ONLY)):
         versions[arm] = subprocess.check_output([arms.config(arm)[0], '--version'], text=True,
                                                 stderr=subprocess.STDOUT, timeout=15).strip()
@@ -143,6 +157,7 @@ def execute(cells, args):
     (args.out / 'plan.json').write_text(json.dumps(meta, indent=2), encoding='utf-8')
     for sig in benchmark.STOP_SIGNALS:
         signal.signal(sig, benchmark.stop_on_signal)
+    timed_out = False
     with (args.out / 'results.jsonl').open('x', encoding='utf-8') as results:
         for cell in cells:
             print(cell['task'], cell['arm'], flush=True)
@@ -161,9 +176,11 @@ def execute(cells, args):
                 return 2
             print(json.dumps(dict(cell, **row)), file=results, flush=True)
             print(cell['task'], cell['arm'], row['status'], flush=True)
-            if row['status'] == 'error':
+            if row['error'] == 'timeout' and len(used) > 1:
+                timed_out = True  # Keep other arms measurable, but signal an incomplete run.
+            elif row['status'] == 'error':
                 return 1
-    return 0
+    return int(timed_out)
 
 
 def main(argv=None):

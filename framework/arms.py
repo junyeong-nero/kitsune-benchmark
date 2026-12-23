@@ -207,7 +207,7 @@ def pre_login(arm, settings, folder, login):
 
 
 @contextmanager
-def surface(arm, settings, folder, url, login=None, workdir=None):
+def surface(arm, settings, folder, url, login=None, workdir=None, capture_url=None):
     if login:
         settings = pre_login(arm, settings, folder, login)
     if isinstance(settings, dict):
@@ -271,7 +271,12 @@ def surface(arm, settings, folder, url, login=None, workdir=None):
                     vendor(settings, page + f'await p.goto({json.dumps(origin["origin"])});\n'
                            f'await p.cdp("Runtime.evaluate", {{expression: {json.dumps(_set_storage_js(origin))}}})')
             vendor(settings, page + f'await p.goto({json.dumps(url)})')
-        yield ({}, f'Use bash only as ./browser followed by one quoted JavaScript argument. {hint}\nCLI reference:\n{guide}')
+        servers = {}
+        if capture_url:
+            config = [arm, settings, target if arm == 'aside' else space, capture_url]
+            servers['pilot_image'] = {'command': sys.executable, 'args': [
+                str(Path(__file__).resolve().with_name('cli_image.py')), json.dumps(config)]}
+        yield (servers, f'Use bash only as ./browser followed by one quoted JavaScript argument. {hint}\nCLI reference:\n{guide}')
     finally:
         # Best effort: a cleanup failure must not discard the attempt's result.
         try:
