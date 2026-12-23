@@ -7,6 +7,7 @@ import secrets
 from threading import Event, Lock, Thread
 
 REVISION = 'b128d8472480aa7df5152d87d3b4f0d5995eaa7d'
+ARMS = ('kitsune', 'playwright', 'chrome-devtools', 'mozilla', 'aside', 'egolite')
 BASIC = ('click-button', 'enter-text', 'choose-list', 'click-checkboxes', 'drag-box', 'use-slider')
 VISUAL = ('click-color', 'click-shades', 'click-shape', 'count-shape', 'count-sides', 'identify-shape',
           'grid-coordinate', 'visual-addition', 'number-checkboxes', 'click-pie')
@@ -24,11 +25,17 @@ def arguments(parser):
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--task', action='append', choices=TASKS)
     group.add_argument('--extended', action='store_true', help='run the 30-task interaction set instead of the basic six')
+    group.add_argument('--all-tasks', action='store_true', help='run both basic and extended sets (36 tasks)')
+    arms = parser.add_mutually_exclusive_group()
+    arms.add_argument('--arm', action='append', choices=ARMS, help='repeatable, default: kitsune')
+    arms.add_argument('--all-arms', action='store_true', help='all six arms, including both macOS app profiles')
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--episode-seconds', type=int, default=120)
 
 
 def selected(args):
+    if args.all_tasks:
+        return TASKS
     return args.task or (EXTENDED if args.extended else BASIC)
 
 

@@ -1,5 +1,6 @@
-"""Plan or run isolated, Kitsune-only pilots outside the WAP matrix."""
+"""Plan or run browser pilots outside the WAP matrix."""
 import argparse
+from contextlib import nullcontext
 from importlib import import_module
 from importlib.util import find_spec
 import json
@@ -7,12 +8,14 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import sys
 import tempfile
 import tomllib
 
 import benchmark
-from framework import runner, transcript
+from framework import arms, family, runner, transcript
 from framework.arms import surface
+from framework.launch import launch
 
 
 def git(path, *args):
@@ -46,19 +49,43 @@ def plan(args):
             for t in track.TASKS if t in selected]
 
 
+def matrix(args):
+    selected = ('kitsune',)
+    if args.track == 'miniwob':
+        selected = args.adapter.ARMS if args.all_arms else tuple(dict.fromkeys(args.arm or selected))
+    for task in plan(args):
+        # Keep a task's starting arm stable when filtering the task list for a retry.
+        start = args.adapter.TASKS.index(task['task']) % len(selected)
+        for arm in selected[start:] + selected[:start]:
+            yield dict(task, harness='pi', arm=arm, model=args.model, split='pilot',
+                       browser_mode='existing-profile' if arm in arms.MAC_ONLY else 'isolated')
+
+
 def prepare(cell, args):
     return args.adapter.prepare(args.source, cell)
 
 
 def attempt(cell, args, executable, out):
-    name = cell['task']
+    arm = cell['arm']
+    cli = arm in arms.MAC_ONLY
+    name = cell['task'] if arm == 'kitsune' else f"{cell['task']}-{arm}"
     with prepare(cell, args) as (url, intent, grade), benchmark.settings(cell, out / f'{name}-runtime') as settings, \
             tempfile.TemporaryDirectory(prefix='bench-pilot-') as tmp:
         work, harness = Path(tmp) / 'agent', Path(tmp) / 'harness'
         for folder in (work, harness):
             folder.mkdir(mode=0o700)
         policy = runner.POLICY.replace('You are already signed in; do not sign out.', 'Do not sign in.')
-        with surface('kitsune', settings, harness, url, workdir=work) as tools, runner.agent_workdir_boundary(work):
+        if arm == 'mozilla':
+            # Release the setup BiDi session before the stdio server connects, even without login.
+            family.login(arm, [], [])
+        # The CLI surfaces pre-open a tab. Use a disposable landing page so startup does not
+        # consume the one-shot task URL or start its timer before Pi takes control.
+        with (launch() if cli else nullcontext(url)) as initial, \
+                surface(arm, settings, harness, initial, workdir=work) as tools, runner.agent_workdir_boundary(work):
+            if cli:
+                policy = policy.replace('shell commands', 'shell commands except the supplied ./browser wrapper')
+                intent = (f'The designated fixture tab is on a blank setup page. First navigate that same tab '
+                          f'to {url} once using goto. {intent}')
             prompt = f'{tools[1]}\nRules: {policy}\nTask: {intent}\n{runner.FINISH}'
             stdout, stderr, rc, expired, seconds = runner.agent('pi', executable, cell['model'], tools, prompt,
                                                                 work, cell['timeout'], harness_dir=harness)
@@ -74,26 +101,56 @@ def attempt(cell, args, executable, out):
         return dict(row, **result, graded=graded, status=graded)
 
 
+def tool_versions(used):
+    versions = {}
+    if used.intersection(arms.MAC_ONLY) and sys.platform != 'darwin':
+        raise ValueError('Aside and EgoLite need macOS; select individual MCP arms with --arm')
+    for arm in sorted(used.intersection(arms.MAC_ONLY)):
+        versions[arm] = subprocess.check_output([arms.config(arm)[0], '--version'], text=True,
+                                                stderr=subprocess.STDOUT, timeout=15).strip()
+    if 'mozilla' in used:
+        root = family.FAMILY / 'mozilla_firefox-mcp'
+        if not os.getenv('BENCH_FAMILY_ROOT') or not (root / 'dist/index.js').is_file():
+            raise ValueError('set BENCH_FAMILY_ROOT to the parent of a built mozilla_firefox-mcp checkout')
+        versions['mozilla'] = git(root, 'rev-parse', 'HEAD')
+    if used.intersection(('kitsune', 'playwright', 'mozilla')):
+        versions['firefox'] = subprocess.check_output([family.firefox(), '--version'], text=True).strip()
+    if 'chrome-devtools' in used:
+        versions['chrome'] = subprocess.check_output([arms.chrome_binary(), '--version'], text=True).strip()
+    for arm, package in [('chrome-devtools', 'chrome-devtools-mcp'), ('playwright', '@playwright/mcp')]:
+        if arm not in used:
+            continue
+        if arm == 'playwright' and os.getenv('BENCH_PLAYWRIGHT'):
+            versions[arm] = subprocess.check_output([arms.config(arm)['command'], '--version'], text=True).strip()
+        else:
+            manifest = benchmark.ROOT / 'node_modules' / package / 'package.json'
+            versions[arm] = json.loads(manifest.read_text(encoding='utf-8'))['version']
+    return versions
+
+
 def execute(cells, args):
     executable = benchmark.pi_binary()
-    path = Path(os.environ['BENCH_KITSUNE_CHECKOUT']).resolve()
-    build = kitsune_build(path)
-    browser = subprocess.check_output(['node', '-p', "require('playwright').firefox.executablePath()"],
-                                      cwd=benchmark.ROOT, text=True).strip()
-    meta = dict(kitsune=build, benchmark=git(benchmark.ROOT, 'rev-parse', 'HEAD'),
+    used = {cell['arm'] for cell in cells}
+    versions = tool_versions(used)
+    if 'kitsune' in used:
+        path = Path(os.environ['BENCH_KITSUNE_CHECKOUT']).resolve()
+        build = kitsune_build(path)
+        versions['kitsune'] = build
+    meta = dict(benchmark=git(benchmark.ROOT, 'rev-parse', 'HEAD'),
                 benchmark_dirty=bool(git(benchmark.ROOT, 'status', '--porcelain')),
-                firefox=subprocess.check_output([browser, '--version'], text=True).strip(),
-                pi=subprocess.check_output([executable, '--version'], text=True).strip(), cells=cells)
+                pi=subprocess.check_output([executable, '--version'], text=True).strip(), cells=cells, **versions)
     args.out.mkdir(mode=0o700, parents=True)
     (args.out / 'plan.json').write_text(json.dumps(meta, indent=2), encoding='utf-8')
     for sig in benchmark.STOP_SIGNALS:
         signal.signal(sig, benchmark.stop_on_signal)
     with (args.out / 'results.jsonl').open('x', encoding='utf-8') as results:
         for cell in cells:
-            cell = dict(cell, kitsune_revision=build['revision'])
+            print(cell['task'], cell['arm'], flush=True)
             try:
                 checkout(args.source, cell['source_sha'])
-                checkout(path, build['head'])
+                if cell['arm'] == 'kitsune':
+                    checkout(path, build['head'])
+                    cell = dict(cell, kitsune_revision=build['revision'])
                 row = attempt(cell, args, executable, args.out)
             except KeyboardInterrupt:
                 print(json.dumps(dict(cell, status='stopped', error='interrupted', score=None)), file=results)
@@ -103,7 +160,7 @@ def execute(cells, args):
                 print(f"{cell['task']}: {type(exc).__name__} during setup or grading; see docs/pilots.md")
                 return 2
             print(json.dumps(dict(cell, **row)), file=results, flush=True)
-            print(cell['task'], row['status'], flush=True)
+            print(cell['task'], cell['arm'], row['status'], flush=True)
             if row['status'] == 'error':
                 return 1
     return 0
@@ -126,13 +183,14 @@ def main(argv=None):
                 sub.add_argument('--task', action='append', choices=adapter.TASKS)
     args = p.parse_args(argv)
     try:
-        cells = [dict(c, harness='pi', arm='kitsune', model=args.model, browser_mode='isolated', split='pilot')
-                 for c in plan(args)]
+        cells = list(matrix(args))
         if not args.execute:
             print(json.dumps(cells, indent=2))
             return 0
-        if not args.out or not os.getenv('BENCH_KITSUNE_CHECKOUT'):
-            p.error('--execute requires --out and BENCH_KITSUNE_CHECKOUT')
+        if not args.out:
+            p.error('--execute requires --out')
+        if any(c['arm'] == 'kitsune' for c in cells) and not os.getenv('BENCH_KITSUNE_CHECKOUT'):
+            p.error('the kitsune arm requires BENCH_KITSUNE_CHECKOUT')
         return execute(cells, args)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         p.error(str(exc))
