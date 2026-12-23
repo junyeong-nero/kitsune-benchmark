@@ -1,6 +1,7 @@
 # MiniWoB++ and VisualWebArena pilots
 
-`pilot.py` runs **Pi + Kitsune only**. Run `python3 pilot.py --help` for the tracks available in your checkout.
+`pilot.py` uses Pi and defaults to **Kitsune only**. MiniWoB++ also supports a six-arm comparison.
+Run `python3 pilot.py --help` for the tracks available in your checkout.
 MiniWoB++ is included on this branch. VisualWebArena is a separate, deferred adapter (#225); skip its commands
 unless `vwa` appears in `--help`. These are diagnostic subsets, not official leaderboard runs.
 Never pool their scores with WebArena-Pro or with each other. The WAP matrix remains in `benchmark.py`.
@@ -20,8 +21,11 @@ python3 pilot.py --source ../miniwob-plusplus miniwob
 python3 pilot.py --source ../visualwebarena vwa
 ```
 
-Planning reads local files only. Execution requires the [agent host setup](running.md#setup), including Node,
-Playwright Firefox, Pi authentication and a clean dedicated `BENCH_KITSUNE_CHECKOUT` with `uv sync --locked`.
+Planning reads local files only. See the [agent host setup](running.md#setup) for Pi authentication and selected
+tool dependencies. Only Kitsune needs a clean dedicated `BENCH_KITSUNE_CHECKOUT` with `uv sync --locked`.
+Kitsune, Playwright and Mozilla use Playwright Firefox. The Mozilla arm also needs `BENCH_FAMILY_ROOT` pointing
+to the parent of a built `mozilla_firefox-mcp` checkout. Chrome DevTools needs Google Chrome (`BENCH_CHROME`
+for an override) and the repository's npm packages. Run `npm ci` and `npm run setup:firefox` for the full set.
 No WAP host, WAP login or Core checkout is needed. `--execute` invokes a model and can incur charges. Set
 `--model provider/id[:thinking]` explicitly for comparisons. Global options go **before** the track name. Repeat
 `--task` after the track name to select a subset; omitting it selects the original six. Use a fresh `--out` per run.
@@ -47,6 +51,40 @@ python3 pilot.py --source ../miniwob-plusplus miniwob --extended --seed 2
 python3 pilot.py --source ../miniwob-plusplus --model google/antigravity-gemini-4-neon \
   --execute --out runs/mini-extended-2 miniwob --extended --seed 2
 ```
+
+### Comparing tools
+
+Repeat `--arm` to select tools. `--all-arms` explicitly opts into `kitsune`, `playwright`, `chrome-devtools`,
+`mozilla`, `aside` and `egolite` (in that order before rotation). `--all-tasks` selects all 36 tasks.
+Neither flag is implied by the other. The order rotates by task index in the full list, even on filtered runs.
+Each arm gets a fresh server, single-use task URL and the same seed and time limits. No WAP fixtures are used.
+
+**macOS only for the two CLI arms:** use the signed, running Aside and EgoLite apps with `aside` and
+`ego-browser` on PATH. These use existing profiles, not disposable profiles. Use a dedicated test account.
+Install `mcp==1.26.0` in the Python environment running `pilot.py` for the image relay. The four MCP arms
+can run without these apps or the Python MCP package.
+
+```sh
+# Two MCP arms, no Kitsune checkout needed
+python3 pilot.py --source ../miniwob-plusplus miniwob --arm playwright --arm chrome-devtools --task enter-text
+
+# Offline plan: 36 tasks × 6 arms. Add --execute --out runs/mini-six-2 BEFORE miniwob to run it.
+python3 pilot.py --source ../miniwob-plusplus --model google/antigravity-gemini-4-neon:high \
+  miniwob --all-arms --all-tasks --seed 2
+
+# Paid six-attempt visual smoke (set BENCH_KITSUNE_CHECKOUT and BENCH_FAMILY_ROOT first)
+python3 pilot.py --source ../miniwob-plusplus --model google/antigravity-gemini-4-neon:high \
+  --execute --out runs/mini-six-smoke miniwob --all-arms --task count-sides --seed 2
+python3 summary.py runs/mini-six-smoke/results.jsonl --exclude-flagged
+```
+
+The MCP arms expose the selected browser only. Mozilla navigates its isolated initial blank page after the
+setup BiDi session ends. The CLI arms use the WAP `./browser` shell wrapper, attached to a dedicated tab or
+TaskSpace on a blank landing page. The agent navigates to the task itself so setup cannot start its timer.
+Unlike the WAP text-only CLI surface, MiniWoB adds `task_screenshot`, a zero-argument MCP image relay. It
+uses Aside's JSON display output or EgoLite's page-scoped `Page.captureScreenshot`, checking the task URL
+before and after capture. It accepts no paths, code or tab IDs from the agent. Count the relay as a tool call.
+Review compliance flags: the wrapper policy is audited, not an OS-level shell sandbox.
 
 Each attempt serves one upstream HTML page and its assets on a temporary loopback port. A harness script calls
 `Math.seedrandom` with the numeric seed (default 42) and starts the native episode after load. No agent page
@@ -92,12 +130,14 @@ resource. This checks the answer, not whether a screenshot was used. Pi has a 60
 
 ## Evidence and failures
 
-Each task gets a private Kitsune home, token, ports and headless Firefox. Only browser MCP tools are exposed.
-`plan.json` records the source SHA, model, browser and Pi versions, benchmark revision and actual Kitsune build.
+Kitsune attempts get a private home, token, ports and headless Firefox. `plan.json` records source SHA,
+model, Pi and selected tool versions, benchmark revision and, when selected, the actual Kitsune build.
 Check `ready <sha>` against that build. `results.jsonl` contains the status, score, usage, tool calls, compliance
 and timing. **Keep the output private**, including URLs, transcripts, audit files and runtime logs. Review flagged
-attempts before comparing results. There is no automatic resume. Setup/grade errors (`infra_error`), agent errors
-(`error`) and interruptions (`stopped`) stop the run and are not graded failures. Check checkout pins, runtime
+attempts before comparing results. There is no automatic resume. Infrastructure errors, interruptions and
+non-timeout agent errors stop the run. Agent timeouts have no grade. In multi-arm runs only, remaining cells
+continue after an agent timeout and the command exits nonzero at the end. A native episode timeout on a
+completed agent attempt is instead graded zero. Check checkout pins, runtime
 logs, tokenizer installation and origin reachability before retrying in a new directory.
 
 Offline tests: `python3 -m unittest discover -s tests -v`. For a live check, start with one

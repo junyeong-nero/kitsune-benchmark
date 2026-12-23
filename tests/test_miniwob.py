@@ -36,7 +36,7 @@ class MiniWoBTests(unittest.TestCase):
 
     def test_plans_keep_pilot_separate(self):
         args = Namespace(track='miniwob', adapter=miniwob, source=Path('.'), seed=2,
-                         episode_seconds=120, task=None, extended=False)
+                         episode_seconds=120, task=None, extended=False, all_tasks=False)
         with patch.object(pilot, 'checkout'):
             basic = pilot.plan(args)
             args.extended = True

@@ -71,6 +71,8 @@ def command(executable, model, servers, env, prompt, folder, agent_root=None):
         argv.extend(['--extension', ext])
     if servers:
         tools = ','.join(f'mcp__{name}__*' for name in servers)
+        if set(servers) == {'pilot_image'}:  # CLI actions still go through the ./browser wrapper.
+            tools = 'bash,' + tools
         argv.extend(['--extension', 'builtin:mcp', '--tools', tools])
     else:
         argv.extend(['--no-mcp', '--tools', 'bash'])
