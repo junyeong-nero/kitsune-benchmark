@@ -105,7 +105,7 @@ def main():
         pending = folder / 'env.tmp'
         pending.write_text(json.dumps({
             'BENCH_KITSUNE': str(venv_exe(checkout / '.venv', 'kitsune')), 'BENCH_KITSUNE_HTTP_PORT': str(http),
-            'BENCH_KITSUNE_TOKEN': token, 'BENCH_KITSUNE_HOME': str(folder / 'home'),
+            'BENCH_KITSUNE_WS_PORT': str(ws), 'BENCH_KITSUNE_TOKEN': token, 'BENCH_KITSUNE_HOME': str(folder / 'home'),
             'revision': revision, 'build': s.get('build') or s.get('version')}), encoding='utf-8')
         pending.replace(folder / 'env.json')
         print('ready', revision, flush=True)

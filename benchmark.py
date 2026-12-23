@@ -82,8 +82,10 @@ def settings(cell, logs=None):
                         raise RuntimeError('private Kitsune bridge/Firefox failed to start')
                     time.sleep(.25)
                 env = json.loads((folder / 'env.json').read_text(encoding='utf-8'))
+                if 'kitsune_revision' in cell and env['revision'] != cell['kitsune_revision']:
+                    raise RuntimeError('private Kitsune revision differs from the recorded checkout')
             yield {'command': env['BENCH_KITSUNE'], 'env': {k.removeprefix('BENCH_'): env[k] for k in
-                   ('BENCH_KITSUNE_HTTP_PORT', 'BENCH_KITSUNE_HOME', 'BENCH_KITSUNE_TOKEN')} | {'KITSUNE_NO_BRIDGE_RESTART': '1'}}
+                   ('BENCH_KITSUNE_HTTP_PORT', 'BENCH_KITSUNE_WS_PORT', 'BENCH_KITSUNE_HOME', 'BENCH_KITSUNE_TOKEN')} | {'KITSUNE_NO_BRIDGE_RESTART': '1'}}
         finally:
             if logs:
                 audit(folder, logs)
