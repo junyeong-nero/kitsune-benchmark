@@ -38,6 +38,8 @@ For the separate 30-task set (ten each for visual recognition, precise manipulat
 `--extended` **instead of** `--task`. A single extended task can also be selected with `--task` alone.
 The ordered lists are in `framework/miniwob.py`. These categories describe the UI, not the strategy: some
 visual answers can be inferred from DOM attributes. The grader checks the resulting state, not how it was reached.
+See the [seed-2 results and grading controls](results/miniwob-extended-neon.md). To run the controls without
+Pi, use `python3 scripts/check_miniwob.py ../miniwob-plusplus` (Playwright Firefox required).
 
 ```sh
 python3 pilot.py --source ../miniwob-plusplus miniwob --extended --seed 2
