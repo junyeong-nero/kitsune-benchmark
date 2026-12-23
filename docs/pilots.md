@@ -1,7 +1,8 @@
 # MiniWoB++ and VisualWebArena pilots
 
 `pilot.py` runs **Pi + Kitsune only**. Run `python3 pilot.py --help` for the tracks available in your checkout.
-The two adapters can be installed independently. These are diagnostic subsets, not official leaderboard runs.
+MiniWoB++ is included on this branch. VisualWebArena is a separate, deferred adapter (#225); skip its commands
+unless `vwa` appears in `--help`. These are diagnostic subsets, not official leaderboard runs.
 Never pool their scores with WebArena-Pro or with each other. The WAP matrix remains in `benchmark.py`.
 
 ## Setup and planning
