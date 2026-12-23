@@ -6,6 +6,9 @@ import unittest
 import urllib.error
 import urllib.request
 
+from argparse import Namespace
+from unittest.mock import patch
+import pilot
 from framework import miniwob
 
 
@@ -30,6 +33,23 @@ class MiniWoBTests(unittest.TestCase):
                         self.assertEqual(r.status, 204)
                 result = grade('done')
                 self.assertEqual((result['score'], result['raw_reward']), (0, 0.5))
+
+    def test_plans_keep_pilot_separate(self):
+        args = Namespace(track='miniwob', adapter=miniwob, source=Path('.'), seed=2,
+                         episode_seconds=120, task=None, extended=False)
+        with patch.object(pilot, 'checkout'):
+            basic = pilot.plan(args)
+            args.extended = True
+            extended = pilot.plan(args)
+            args.extended = False
+            args.task = ['click-shape']
+            explicit = pilot.plan(args)
+        self.assertEqual([c['task'] for c in basic], list(miniwob.BASIC))
+        self.assertEqual(len(basic), 6)
+        self.assertEqual(len(extended), 30)
+        self.assertEqual(len({c['task'] for c in basic + extended}), 36)
+        self.assertTrue(all(c['seed'] == 2 and c['timeout'] == 180 for c in extended))
+        self.assertEqual([c['task'] for c in explicit], ['click-shape'])
 
     def test_no_unlisted_task(self):
         with self.assertRaises(ValueError), miniwob.episode(Path('.'), '../secret', 42, 10):

@@ -7,13 +7,29 @@ import secrets
 from threading import Event, Lock, Thread
 
 REVISION = 'b128d8472480aa7df5152d87d3b4f0d5995eaa7d'
-TASKS = ('click-button', 'enter-text', 'choose-list', 'click-checkboxes', 'drag-box', 'use-slider')
+BASIC = ('click-button', 'enter-text', 'choose-list', 'click-checkboxes', 'drag-box', 'use-slider')
+VISUAL = ('click-color', 'click-shades', 'click-shape', 'count-shape', 'count-sides', 'identify-shape',
+          'grid-coordinate', 'visual-addition', 'number-checkboxes', 'click-pie')
+PRECISION = ('drag-circle', 'drag-single-shape', 'drag-items-grid', 'drag-items', 'drag-sort-numbers',
+             'use-slider-2', 'use-spinner', 'resize-textarea', 'highlight-text-2', 'scroll-text-2')
+DYNAMIC = ('button-delay', 'click-collapsible-2', 'click-tab-2-hard', 'click-menu', 'click-dialog-2',
+           'enter-text-dynamic', 'read-table-2', 'choose-date', 'form-sequence-3', 'click-checkboxes-large')
+EXTENDED = VISUAL + PRECISION + DYNAMIC
+TASKS = BASIC + EXTENDED
 INTENT = ('Follow the instruction shown on the page. The episode starts automatically. '
           'Complete it once only; do not reload, open another copy or restart the episode.')
 
+
 def arguments(parser):
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--task', action='append', choices=TASKS)
+    group.add_argument('--extended', action='store_true', help='run the 30-task interaction set instead of the basic six')
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--episode-seconds', type=int, default=120)
+
+
+def selected(args):
+    return args.task or (EXTENDED if args.extended else BASIC)
 
 
 def options(args, task):
@@ -79,7 +95,8 @@ def episode(checkout, task, seed, seconds):
                     return self.send_error(404)
                 data = asset.read_bytes()
             self.send_response(200)
-            self.send_header('Content-Type', mimetypes.guess_type(self.path)[0] or 'application/octet-stream')
+            mime = mimetypes.guess_type(self.path)[0] or 'application/octet-stream'
+            self.send_header('Content-Type', mime + '; charset=utf-8' if mime.startswith('text/') else mime)
             self.send_header('Cache-Control', 'no-store')
             self.send_header('Content-Length', str(len(data)))
             self.end_headers()

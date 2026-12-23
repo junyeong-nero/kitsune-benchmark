@@ -23,7 +23,7 @@ Planning reads local files only. Execution requires the [agent host setup](runni
 Playwright Firefox, Pi authentication and a clean dedicated `BENCH_KITSUNE_CHECKOUT` with `uv sync --locked`.
 No WAP host, WAP login or Core checkout is needed. `--execute` invokes a model and can incur charges. Set
 `--model provider/id[:thinking]` explicitly for comparisons. Global options go **before** the track name. Repeat
-`--task` after the track name to select a subset; omitting it selects all six. Use a fresh `--out` per run.
+`--task` after the track name to select a subset; omitting it selects the original six. Use a fresh `--out` per run.
 
 ## MiniWoB++ — [#224](https://github.com/junyeong-nero/kitsune-benchmark/issues/224)
 
@@ -32,7 +32,19 @@ python3 pilot.py --source ../miniwob-plusplus --execute --out runs/mini-42 miniw
   --task enter-text --task click-button --seed 42 --episode-seconds 120
 ```
 
-Tasks: `click-button`, `enter-text`, `choose-list`, `click-checkboxes`, `drag-box`, `use-slider`.
+Basic tasks: `click-button`, `enter-text`, `choose-list`, `click-checkboxes`, `drag-box`, `use-slider`.
+
+For the separate 30-task set (ten each for visual recognition, precise manipulation and changing UI), use
+`--extended` **instead of** `--task`. A single extended task can also be selected with `--task` alone.
+The ordered lists are in `framework/miniwob.py`. These categories describe the UI, not the strategy: some
+visual answers can be inferred from DOM attributes. The grader checks the resulting state, not how it was reached.
+
+```sh
+python3 pilot.py --source ../miniwob-plusplus miniwob --extended --seed 2
+python3 pilot.py --source ../miniwob-plusplus --model google/antigravity-gemini-4-neon \
+  --execute --out runs/mini-extended-2 miniwob --extended --seed 2
+```
+
 Each attempt serves one upstream HTML page and its assets on a temporary loopback port. A harness script calls
 `Math.seedrandom` with the numeric seed (default 42) and starts the native episode after load. No agent page
 execution is allowed. The first terminal callback reports raw and time-adjusted rewards; reloads and second

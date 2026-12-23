@@ -41,8 +41,9 @@ def kitsune_build(path):
 def plan(args):
     track = args.adapter
     checkout(args.source, track.REVISION)
+    selected = track.selected(args) if hasattr(track, 'selected') else args.task or track.TASKS
     return [dict(track=args.track, task=t, source_sha=track.REVISION, **track.options(args, t))
-            for t in track.TASKS if not args.task or t in args.task]
+            for t in track.TASKS if t in selected]
 
 
 def prepare(cell, args):
@@ -120,8 +121,9 @@ def main(argv=None):
             adapter = import_module(module)
             sub = tracks.add_parser(name)
             sub.set_defaults(adapter=adapter)
-            sub.add_argument('--task', action='append', choices=adapter.TASKS)
             adapter.arguments(sub)
+            if not hasattr(adapter, 'selected'):
+                sub.add_argument('--task', action='append', choices=adapter.TASKS)
     args = p.parse_args(argv)
     try:
         cells = [dict(c, harness='pi', arm='kitsune', model=args.model, browser_mode='isolated', split='pilot')
