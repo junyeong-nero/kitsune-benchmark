@@ -4,6 +4,7 @@
 
 ## MiniWoB++ (separate diagnostic track)
 
+- 2026-12-24: [Kitsune-only follow-up, candidate (5939c95)](2026-12-24-miniwob-kitsune-5939c95-neon-high.md) · [CSV](2026-12-24-miniwob-kitsune-5939c95-neon-high.csv). Neon high, seed 2: 36/36 vs 33/36 on v0.9.3 (4355008). Median agent time increased from 29.33 to 35.30 s.
 - 2026-12-24: [Six arms, 36 tasks, Pi / Neon high](2026-12-24-miniwob-six-arm-neon-high.md) · [CSV](2026-12-24-miniwob-six-arm-neon-high.csv). Seed 2: EgoLite 35, Aside 34, Kitsune v0.9.3 (4355008), Chrome DevTools and Playwright 33 each, Mozilla 27. All 216 attempts graded.
 - Earlier Kitsune-only [basic verification](miniwob-pilot-verification.md) and [extended pilot](miniwob-extended-neon.md).
 
