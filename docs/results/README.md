@@ -2,6 +2,13 @@
 
 [Documentation index](../README.md) · [Running guide](../running.md) · [Archived reports](../archive/results/README.md)
 
+## MiniWoB++ (separate diagnostic track)
+
+- 2026-12-24: [Six arms, 36 tasks, Pi / Neon high](2026-12-24-miniwob-six-arm-neon-high.md) · [CSV](2026-12-24-miniwob-six-arm-neon-high.csv). Seed 2: EgoLite 35, Aside 34, Kitsune v0.9.3 (4355008), Chrome DevTools and Playwright 33 each, Mozilla 27. All 216 attempts graded.
+- Earlier Kitsune-only [basic verification](miniwob-pilot-verification.md) and [extended pilot](miniwob-extended-neon.md).
+
+## WebArena-Pro and local fixtures
+
 Reports from the current WebArena-Pro suite and the local fixture track (`local.py`, retired on 2026-12-02), newest first. Each is a dated record of one execution: a later change
 to the configured models or billing does not change what an older report measured. Reports before 2026-12-02 use the
 earlier 26-task WebArena-Pro set. The 2026-11-19 and 2026-11-20
