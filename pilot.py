@@ -13,7 +13,7 @@ import tempfile
 import tomllib
 
 import benchmark
-from framework import arms, family, runner, transcript
+from framework import arms, family, pilot_checkpoint, runner, transcript
 from framework.arms import surface
 from framework.launch import launch
 
@@ -68,7 +68,7 @@ def prepare(cell, args):
 def attempt(cell, args, executable, out):
     arm = cell['arm']
     cli = arm in arms.MAC_ONLY
-    name = cell['task'] if arm == 'kitsune' else f"{cell['task']}-{arm}"
+    name = pilot_checkpoint.stem(cell)
     with prepare(cell, args) as (url, intent, grade), benchmark.settings(cell, out / f'{name}-runtime') as settings, \
             tempfile.TemporaryDirectory(prefix='bench-pilot-') as tmp:
         work, harness = Path(tmp) / 'agent', Path(tmp) / 'harness'
@@ -153,28 +153,29 @@ def execute(cells, args):
     meta = dict(benchmark=git(benchmark.ROOT, 'rev-parse', 'HEAD'),
                 benchmark_dirty=bool(git(benchmark.ROOT, 'status', '--porcelain')),
                 pi=subprocess.check_output([executable, '--version'], text=True).strip(), cells=cells, **versions)
-    args.out.mkdir(mode=0o700, parents=True)
-    (args.out / 'plan.json').write_text(json.dumps(meta, indent=2), encoding='utf-8')
     for sig in benchmark.STOP_SIGNALS:
         signal.signal(sig, benchmark.stop_on_signal)
-    timed_out = False
-    with (args.out / 'results.jsonl').open('x', encoding='utf-8') as results:
-        for cell in cells:
-            print(cell['task'], cell['arm'], flush=True)
+    with pilot_checkpoint.session(args.out, meta, getattr(args, 'resume', False)) as rows:
+        timed_out = any(r.get('error') == 'timeout' for r in rows)
+        print(f'{len(rows)}/{len(cells)} checkpointed', flush=True)
+        for cell in cells[len(rows):]:
+            print(f'[{len(rows) + 1}/{len(cells)}]', cell['task'], cell['arm'], flush=True)
+            if cell['arm'] == 'kitsune':
+                cell = dict(cell, kitsune_revision=build['revision'])
             try:
                 checkout(args.source, cell['source_sha'])
                 if cell['arm'] == 'kitsune':
                     checkout(path, build['head'])
-                    cell = dict(cell, kitsune_revision=build['revision'])
                 row = attempt(cell, args, executable, args.out)
             except KeyboardInterrupt:
-                print(json.dumps(dict(cell, status='stopped', error='interrupted', score=None)), file=results)
+                pilot_checkpoint.save(args.out, rows + [dict(cell, status='stopped', error='interrupted', score=None)])
                 return 130
             except Exception as exc:
-                print(json.dumps(dict(cell, status='infra_error', error=type(exc).__name__, score=None)), file=results)
+                pilot_checkpoint.save(args.out, rows + [dict(cell, status='infra_error', error=type(exc).__name__, score=None)])
                 print(f"{cell['task']}: {type(exc).__name__} during setup or grading; see docs/pilots.md")
                 return 2
-            print(json.dumps(dict(cell, **row)), file=results, flush=True)
+            rows.append(dict(cell, **row))
+            pilot_checkpoint.save(args.out, rows)
             print(cell['task'], cell['arm'], row['status'], flush=True)
             if row['error'] == 'timeout' and len(used) > 1:
                 timed_out = True  # Keep other arms measurable, but signal an incomplete run.
@@ -188,7 +189,8 @@ def main(argv=None):
     p.add_argument('--source', type=Path, required=True, help='clean pinned upstream checkout')
     p.add_argument('--model', default=benchmark.DEFAULT_MODEL)
     p.add_argument('--execute', action='store_true')
-    p.add_argument('--out', type=Path, help='new private output directory (required with --execute)')
+    p.add_argument('--resume', action='store_true', help='with --execute, resume the exact plan in --out')
+    p.add_argument('--out', type=Path, help='private output directory (required with --execute)')
     tracks = p.add_subparsers(dest='track', required=True)
     for name, module in [('miniwob', 'framework.miniwob'), ('vwa', 'framework.visualwebarena')]:
         if find_spec(module) is not None:
@@ -199,6 +201,8 @@ def main(argv=None):
             if not hasattr(adapter, 'selected'):
                 sub.add_argument('--task', action='append', choices=adapter.TASKS)
     args = p.parse_args(argv)
+    if args.resume and not args.execute:
+        p.error('--resume requires --execute')
     try:
         cells = list(matrix(args))
         if not args.execute:

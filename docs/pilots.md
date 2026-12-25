@@ -134,11 +134,20 @@ Kitsune attempts get a private home, token, ports and headless Firefox. `plan.js
 model, Pi and selected tool versions, benchmark revision and, when selected, the actual Kitsune build.
 Check `ready <sha>` against that build. `results.jsonl` contains the status, score, usage, tool calls, compliance
 and timing. **Keep the output private**, including URLs, transcripts, audit files and runtime logs. Review flagged
-attempts before comparing results. There is no automatic resume. Infrastructure errors, interruptions and
+attempts before comparing results. Infrastructure errors, interruptions and
 non-timeout agent errors stop the run. Agent timeouts have no grade. In multi-arm runs only, remaining cells
 continue after an agent timeout and the command exits nonzero at the end. A native episode timeout on a
 completed agent attempt is instead graded zero. Check checkout pins, runtime
 logs, tokenizer installation and origin reachability before retrying in a new directory.
+
+### Resuming an interrupted run
+
+Start from a clean checkout. Reissue the identical `--execute` command with `--resume` **before** the track name
+and the original `--out`. Each cell atomically checkpoints `results.jsonl`. The runner locks the run directory,
+checks the full stored plan, versions and recorded Kitsune revisions, and skips the ordered prefix of passes,
+failures and agent timeouts. It archives the last interrupted/infrastructure/agent error and any orphan logs in
+`interrupted-*` before retrying. Do not edit the plan or results. A version mismatch or missing completed
+transcript requires investigation, not a blind retry. A run containing agent timeouts still exits nonzero.
 
 Offline tests: `python3 -m unittest discover -s tests -v`. For a live check, start with one
 selected task and verify a real tool call, the expected page, a grade and the intended build before expanding.
