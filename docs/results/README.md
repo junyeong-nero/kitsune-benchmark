@@ -4,6 +4,8 @@
 
 ## MiniWoB++ (separate diagnostic track)
 
+- 2026-12-27: [Integration check (a385c19) and focused Penpot diagnostic (4c1ebfc)](2026-12-27-miniwob-a385c19.md). 142/144 on the four matched seeds, with one gain and one loss vs 5939c95.
+
 - 2026-12-25: [Kitsune candidate (5939c95), Neon high on three more seeds](2026-12-25-miniwob-5939c95-multiseed.md). 106/108 on seeds 7, 19 and 73; 142/144 including the earlier development seed 2.
 - 2026-12-24: [Kitsune-only follow-up, candidate (5939c95)](2026-12-24-miniwob-kitsune-5939c95-neon-high.md) · [CSV](2026-12-24-miniwob-kitsune-5939c95-neon-high.csv). Neon high, seed 2: 36/36 vs 33/36 on v0.9.3 (4355008). Median agent time increased from 29.33 to 35.30 s.
 - 2026-12-24: [Six arms, 36 tasks, Pi / Neon high](2026-12-24-miniwob-six-arm-neon-high.md) · [CSV](2026-12-24-miniwob-six-arm-neon-high.csv). Seed 2: EgoLite 35, Aside 34, Kitsune v0.9.3 (4355008), Chrome DevTools and Playwright 33 each, Mozilla 27. All 216 attempts graded.
