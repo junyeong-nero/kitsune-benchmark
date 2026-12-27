@@ -13,6 +13,8 @@
 
 ## WebArena-Pro and local fixtures
 
+- 2026-12-27: [Neon high: v0.9.3 (4355008) vs RC2 (12d099d)](2026-12-27-wap-rc2-neon.md). Both 11/19 on identical tasks. Firefly recovered, Nextcloud Office unavailable; 38/40 attempts graded.
+
 Reports from the current WebArena-Pro suite and the local fixture track (`local.py`, retired on 2026-12-02), newest first. Each is a dated record of one execution: a later change
 to the configured models or billing does not change what an older report measured. Reports before 2026-12-02 use the
 earlier 26-task WebArena-Pro set. The 2026-11-19 and 2026-11-20
