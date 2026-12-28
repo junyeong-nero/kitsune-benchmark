@@ -15,7 +15,7 @@ import tempfile
 import time
 from uuid import uuid4
 
-from framework import family
+from framework import family, worker_isolation
 
 ARMS = ('aside', 'egolite', 'playwright', 'kitsune') + family.ARMS + ('chrome-devtools',)
 MAC_ONLY = ('aside', 'egolite')  # signed macOS apps
@@ -211,6 +211,8 @@ def surface(arm, settings, folder, url, login=None, workdir=None, capture_url=No
     if login:
         settings = pre_login(arm, settings, folder, login)
     if isinstance(settings, dict):
+        if arm == 'kitsune':
+            settings, _ = worker_isolation.isolate_kitsune_worker(settings, folder, agent_workdir=workdir)
         yield ({'browser': settings}, f'Open {url} in a fresh benchmark tab using the browser MCP tools.')
         return
     # Only this CLI invocation is pre-approved. JS is one argument, passed unchanged on stdin.

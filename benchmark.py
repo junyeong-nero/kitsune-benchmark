@@ -24,6 +24,7 @@ from framework import family
 from framework.arms import ARMS, MAC_ONLY, binary, chrome_devtools, config
 from framework.procs import WINDOWS, kill_tree
 from framework.runner import attempt, ssh_probe, step
+from framework.worker_isolation import WorkerIsolationError
 
 DEFAULT_MODEL = 'claude-opus-5-5'
 MODELS = {'pi': DEFAULT_MODEL}
@@ -134,6 +135,8 @@ def infra(exc):
         out['returncode'] = 'timeout' if isinstance(exc, subprocess.TimeoutExpired) else exc.returncode
         stderr = exc.stderr.decode(errors='replace') if isinstance(exc.stderr, bytes) else exc.stderr or ''
     # Only a call over BENCH_WAP_SSH is classified as a site host problem; stderr is matched, never recorded.
+    if isinstance(exc, WorkerIsolationError):
+        return dict(out, detail=exc.reason)
     remote = bool(os.getenv('BENCH_WAP_SSH')) and out['step'] in REMOTE_STEPS
     detail = ('http_402_billing' if remote and 'HTTP 402' in stderr else  # gh codespace ssh on a codespace stopped for billing
               'ssh_unreachable' if remote and out.get('returncode') == 255 else  # ssh's own exit status for its errors
