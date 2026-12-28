@@ -66,6 +66,7 @@ def main():
                                                                encoding='utf-8')
     token = secrets.token_urlsafe(32)
     env = {k: v for k, v in os.environ.items() if k not in ('VIRTUAL_ENV', 'PYTHONPATH', 'PYTHONHOME')}
+    (folder / 'home').mkdir(mode=0o700, exist_ok=True)
     env.update(KITSUNE_HOME=str(folder / 'home'), KITSUNE_HTTP_PORT=str(http), KITSUNE_WS_PORT=str(ws), KITSUNE_TOKEN=token,
                PYTHONUNBUFFERED='1')  # bridge.log stays complete even when Windows teardown kills the bridge
     firefox = subprocess.run(['node', '-e', "console.log(require('playwright').firefox.executablePath())"],

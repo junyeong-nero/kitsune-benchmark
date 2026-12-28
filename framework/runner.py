@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 
-from framework import pi, transcript
+from framework import pi, transcript, worker_isolation
 from framework.arms import surface
 from framework.launch import launch
 from framework.procs import GROUP, kill_tree
@@ -317,5 +317,8 @@ def attempt(cell, task, settings, executable, log):
             grade = wap_core('grade', task['task_id'], state, answer)
         graded = 'pass' if grade['success'] else 'fail'
         error = 'timeout' if expired else f'agent_exit_{rc}' if rc else None if summary['completed'] else 'incomplete'
-        return dict(summary, graded=graded, status='error' if error else graded, error=error, agent_seconds=seconds,
-                    score=grade['score'], answer=answer, rubrics=grade['nodes'])
+        row = dict(summary, graded=graded, status='error' if error else graded, error=error, agent_seconds=seconds,
+                   score=grade['score'], answer=answer, rubrics=grade['nodes'])
+        if cell['arm'] == 'kitsune':
+            row['worker_isolation'] = worker_isolation.status()
+        return row
