@@ -13,6 +13,8 @@
 
 ## WebArena-Pro and local fixtures
 
+- 2026-12-29: [Neon High before and after Kitsune #847/#848](2026-12-29-wap-neon-acce0d7.md). `main (ec69c52)` and `main (acce0d7)` both passed 10/18; 36/40 graded. Default settings and opt-in sizing reported separately.
+
 Reports from the current WebArena-Pro suite and the local fixture track (`local.py`, retired on 2026-12-02), newest first. Each is a dated record of one execution: a later change
 to the configured models or billing does not change what an older report measured. Reports before 2026-12-02 use the
 earlier 26-task WebArena-Pro set. The 2026-11-19 and 2026-11-20
