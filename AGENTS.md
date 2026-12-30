@@ -1,5 +1,17 @@
 # AGENTS.md
 
+## RAM budget: protect the operator's Zen browser
+
+- Keep **aggregate agent workload RAM strictly below 8 GB (8,000,000,000 bytes)**, not 8 GB per process.
+  Count subagents, background jobs, test browsers and their children, builds, and the Docker/Colima VM
+  together. Count VM memory once, not again for each guest process.
+- On this 8 GiB Mac, target at most 4 GB for the combined workload to leave room for macOS and Zen.
+  Run memory-heavy jobs serially. Check system memory pressure and aggregate usage before starting,
+  between cells and during long jobs. Set runtime memory limits where supported.
+- If headroom is insufficient, pressure rises, or the budget cannot be verified, do not start more work.
+  Checkpoint and scale down or stop only jobs you started. Never close the operator's Zen, tabs, bridge
+  or unrelated processes to free memory. Report the blocker rather than pushing through it.
+
 ## The operator's Kitsune bridge is not a benchmark leftover
 
 The operator uses Kitsune in their own browser while benchmarks run. Its bridge listens on the default ports
