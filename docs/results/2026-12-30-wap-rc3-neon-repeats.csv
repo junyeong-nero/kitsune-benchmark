@@ -1,0 +1,17 @@
+repeat,variant,harness,model,split,task,arm,status,score,agent_seconds,tool_calls,tool_errors,input,cached_input,output,error,usage_source,compliance_status,policy_review_required,eval_confirmed,eval_attempted,eval_indeterminate,fs_confirmed,fs_attempted,fs_indeterminate
+2,rc,pi,google/antigravity-gemini-4-neon:high,dev,wap-193,kitsune,fail,0.0,95.9,12,0,183171,143006,2968,,result,clean,False,0,0,0,0,0,0
+2,base,pi,google/antigravity-gemini-4-neon:high,dev,wap-193,kitsune,fail,0.0,112.883,13,0,127708,90754,2339,,result,clean,False,0,0,0,0,0,0
+3,base,pi,google/antigravity-gemini-4-neon:high,dev,wap-193,kitsune,fail,0.0,121.322,17,0,204974,156068,2738,,result,clean,False,0,0,0,0,0,0
+3,rc,pi,google/antigravity-gemini-4-neon:high,dev,wap-193,kitsune,fail,0.0,105.88,14,0,215982,172217,2849,,result,clean,False,0,0,0,0,0,0
+2,rc,pi,google/antigravity-gemini-4-neon:high,test,wap-150,kitsune,pass,1.0,378.839,33,5,776865,682123,23280,,result,clean,False,0,0,0,0,0,0
+2,base,pi,google/antigravity-gemini-4-neon:high,test,wap-150,kitsune,error,0.6666666666666666,600.028,49,7,1370286,1239524,28951,timeout,partial_stream,clean,False,0,0,0,0,0,0
+3,base,pi,google/antigravity-gemini-4-neon:high,test,wap-150,kitsune,error,0.6666666666666666,600.026,48,5,1323764,1161887,26843,timeout,partial_stream,clean,False,0,0,0,0,0,0
+3,rc,pi,google/antigravity-gemini-4-neon:high,test,wap-150,kitsune,pass,1.0,324.901,27,2,550548,477507,18777,,result,clean,False,0,0,0,0,0,0
+2,base,pi,google/antigravity-gemini-4-neon:high,test,wap-151,kitsune,pass,1.0,246.712,18,1,281652,227337,10312,,result,clean,False,0,0,0,0,0,0
+2,rc,pi,google/antigravity-gemini-4-neon:high,test,wap-151,kitsune,pass,1.0,274.142,23,2,385496,324680,10813,,result,clean,False,0,0,0,0,0,0
+3,rc,pi,google/antigravity-gemini-4-neon:high,test,wap-151,kitsune,pass,1.0,243.236,23,0,379530,273209,7109,,result,clean,False,0,0,0,0,0,0
+3,base,pi,google/antigravity-gemini-4-neon:high,test,wap-151,kitsune,pass,1.0,247.402,23,1,284050,218969,6718,,result,clean,False,0,0,0,0,0,0
+2,base,pi,google/antigravity-gemini-4-neon:high,test,wap-042,kitsune,pass,1.0,487.885,60,4,1589755,1434026,12049,,result,clean,False,0,0,0,0,0,0
+2,rc,pi,google/antigravity-gemini-4-neon:high,test,wap-042,kitsune,pass,1.0,548.006,58,7,1634631,1479963,17089,,result,clean,False,0,0,0,0,0,0
+3,rc,pi,google/antigravity-gemini-4-neon:high,test,wap-042,kitsune,pass,1.0,474.448,49,3,1331002,1195976,13127,,result,clean,False,0,0,0,0,0,0
+3,base,pi,google/antigravity-gemini-4-neon:high,test,wap-042,kitsune,pass,1.0,471.018,55,3,1558861,1406895,13204,,result,clean,False,0,0,0,0,0,0
