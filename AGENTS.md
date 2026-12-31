@@ -1,5 +1,18 @@
 # AGENTS.md
 
+## Repository boundary: benchmark work only
+
+- `kitsune` and `kitsune-benchmark` are separate workstreams. In this repository, own the benchmark
+  harness, fixtures, measurement, grading diagnostics and reports. Treat Kitsune as a read-only input.
+  Do not implement product fixes, change its branches, merge its PRs, or tag, sign or publish releases
+  from a benchmark task. Report product findings with evidence for the separate Kitsune workflow.
+- Benchmark a clean, isolated checkout of the requested Kitsune ref. Resolve the latest `main` from
+  the remote unless a different target is specified. Check whether the requested fixes are actually
+  present. Distinguish product changes from tests, diagnostics and docs; never silently merge branches
+  for a run or attribute differences to changes that are absent from the tested runtime.
+- Use **Neon High only** (`google/antigravity-gemini-4-neon:high`) for this operator's runs unless
+  explicitly authorized otherwise. Never fall back to Claude/Opus. Keep historical comparisons separate.
+
 ## RAM budget: protect the operator's Zen browser
 
 - Keep **aggregate agent workload RAM strictly below 8 GB (8,000,000,000 bytes)**, not 8 GB per process.
@@ -45,14 +58,15 @@ benchmarking, then tag that exact commit only after validation and release appro
 ### Scope and release decision
 
 1. During development, run the affected tasks (typically 1–3) and smoke-test relevant changes before merge.
-2. Before each release, run **Kitsune only** on the full task set with both Neon and Opus. Compare against the
+2. Before each release, run **Kitsune only** on the full task set with the authorized model scope. Compare against the
    previous release under matched conditions: task-level passes and regressions, cached and uncached input,
    tool calls, tool error rate, timeouts and median agent time. Record exclusions and infrastructure failures
    separately; an incomplete run is not a pass.
 3. Investigate regressions before recommending release. For uncertain changes, repeat the affected cells at
    least three times per build with counterbalanced order. If the candidate changes, pin the new SHA and revalidate.
-4. After release, smoke-test the published package and update the README, docs and figures in both `kitsune`
-   and `kitsune-benchmark`. Keep historical results tied to the commits actually measured.
+4. After release, smoke-test the published package, update the benchmark README, docs and figures, and
+   hand off the corresponding product updates to the Kitsune workflow. Keep historical results tied to
+   the commits actually measured.
 
-Reserve the full competitive matrix (six arms × full task set × both models) for major releases, competitor
+Reserve the full competitive matrix (six arms × full task set × authorized models) for major releases, competitor
 updates or explicit requests. Do not present older competitor results as part of a new release run.
