@@ -22,7 +22,12 @@
   use current memory pressure, estimated free/reclaimable RAM, Zen usage, the running Colima profile's
   allocation and observed workload peaks. Leave headroom for startup and for macOS and Zen.
   Run memory-heavy jobs serially. Recalculate during long jobs and use runtime limits where supported.
-  `python3 scripts/macos_memory.py` reports a local estimate, not an OS-enforced quota.
+- On macOS, use `python3 scripts/macos_memory.py` to check the current budget. A launcher must
+  explicitly apply it: the script reports an estimate, not an OS-enforced quota. Require `can_start`
+  to stay true for 30 seconds before launch, and recheck with the observed peak before each cell.
+  A true `can_continue` alone is not permission to start another browser. During a run, sample at
+  least every 2 seconds. Treat missing readings or non-normal pressure as unsafe; never raise the
+  limit simply to get a waiting run started.
 - If headroom is insufficient, pressure rises, or the budget cannot be verified, do not start more work.
   Checkpoint and scale down or stop only jobs you started. Never close the operator's Zen, tabs, bridge
   or unrelated processes to free memory. Report the blocker rather than pushing through it.
