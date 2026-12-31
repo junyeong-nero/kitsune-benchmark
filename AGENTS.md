@@ -13,6 +13,15 @@
 - Use **Neon High only** (`google/antigravity-gemini-4-neon:high`) for this operator's runs unless
   explicitly authorized otherwise. Never fall back to Claude/Opus. Keep historical comparisons separate.
 
+## WebArena-Pro site host: GitHub Codespaces
+
+- For this operator, run WebArena-Pro sites and Core on the existing `kitsune-benchmark` GitHub
+  Codespace. Keep Pi, the private Kitsune runtime and Firefox on the Mac. Follow `docs/running.md`
+  for SSH forwarding, site readiness and egress checks. Record the remote host separately from local runs.
+- Verify remaining included compute and storage before starting. If unavailable, exhausted or blocked,
+  pause and report it. Do not raise spending limits, start paid infrastructure or fall back to local
+  Colima without explicit approval. A new billing month alone is not proof that the quota reset.
+
 ## RAM budget: protect the operator's Zen browser
 
 - Keep **aggregate agent workload RAM strictly below 8 GB (8,000,000,000 bytes)**, not 8 GB per process.
