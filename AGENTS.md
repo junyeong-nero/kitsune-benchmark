@@ -18,9 +18,11 @@
 - Keep **aggregate agent workload RAM strictly below 8 GB (8,000,000,000 bytes)**, not 8 GB per process.
   Count subagents, background jobs, test browsers and their children, builds, and the Docker/Colima VM
   together. Count VM memory once, not again for each guest process.
-- On this 8 GiB Mac, target at most 4 GB for the combined workload to leave room for macOS and Zen.
-  Run memory-heavy jobs serially. Check system memory pressure and aggregate usage before starting,
-  between cells and during long jobs. Set runtime memory limits where supported.
+- Do not use fixed start/stop budgets for the Mac. Before launching a browser and between cells,
+  use current memory pressure, estimated free/reclaimable RAM, Zen usage, the running Colima profile's
+  allocation and observed workload peaks. Leave headroom for startup and for macOS and Zen.
+  Run memory-heavy jobs serially. Recalculate during long jobs and use runtime limits where supported.
+  `python3 scripts/macos_memory.py` reports a local estimate, not an OS-enforced quota.
 - If headroom is insufficient, pressure rises, or the budget cannot be verified, do not start more work.
   Checkpoint and scale down or stop only jobs you started. Never close the operator's Zen, tabs, bridge
   or unrelated processes to free memory. Report the blocker rather than pushing through it.
