@@ -5,6 +5,22 @@ from scripts import macos_memory as ram
 
 
 class MemoryTests(unittest.TestCase):
+    def test_peak_does_not_double_count_baseline(self):
+        trace = ram.PeakSample(900_000_000, 10.0)
+        for i, used in enumerate((1_150_000_000, 1_420_000_000, 960_000_000), 1):
+            self.assertTrue(trace.record(ram.budget(8_589_934_592, 1, 2_000_000_000, used, 0, 0), 10.0 + i))
+        self.assertEqual(trace.report(completed=True), dict(
+            baseline_bytes=900_000_000, peak_bytes=1_420_000_000, increase_bytes=520_000_000,
+            samples=3, max_gap_seconds=1.0, valid=True))
+        self.assertFalse(trace.report(completed=False)['valid'])
+
+    def test_incomplete_or_unsafe_trace_is_not_calibration_data(self):
+        for delay, pressure in [(2.1, 1), (1, 2), (1, 4)]:
+            trace = ram.PeakSample(500_000_000, 0)
+            self.assertFalse(trace.report(completed=True)['valid'])
+            self.assertFalse(trace.record(ram.budget(8_589_934_592, pressure, 3_000_000_000, 800_000_000, 0, 0), delay))
+            self.assertFalse(trace.report(completed=True)['valid'])
+
     def test_growth_and_shrink(self):
         low = ram.budget(8_589_934_592, 1, 1_100_000_000, 500_000_000, 2**31, 600_000_000)
         high = ram.budget(8_589_934_592, 1, 3_000_000_000, 500_000_000, 2**31, 600_000_000)

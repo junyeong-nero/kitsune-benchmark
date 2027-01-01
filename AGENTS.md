@@ -39,6 +39,13 @@
   A true `can_continue` alone is not permission to start another browser. During a run, sample at
   least every 2 seconds. Treat missing readings or non-normal pressure as unsafe; never raise the
   limit simply to get a waiting run started.
+- Calibrate browser startup separately from the headroom reserved for Zen and macOS. The initial
+  startup allowance is an estimate, not a measured Firefox requirement. Record the pre-launch baseline,
+  peak aggregate bytes, incremental peak and sampling interval for comparable isolated runs. Include
+  the browser, private bridge, MCP worker and Pi. Do not add the full peak to a baseline already
+  included in that peak. A dry run, idle VM or browser-only smoke test is not a full-cell measurement.
+  Use representative measurements with a safety margin for future tuning. If evidence is missing,
+  incomplete or from a different setup, keep the conservative estimate and report the blocker.
 - If headroom is insufficient, pressure rises, or the budget cannot be verified, do not start more work.
   Checkpoint and scale down or stop only jobs you started. Never close the operator's Zen, tabs, bridge
   or unrelated processes to free memory. Report the blocker rather than pushing through it.

@@ -26,6 +26,35 @@ class Budget:
         return self.can_continue and max(self.used + self.reserve, previous_peak) < self.limit
 
 
+@dataclass
+class PeakSample:
+    """Track one workload from its pre-launch baseline. Never use a partial trace for tuning."""
+    baseline: int
+    started: float
+
+    def __post_init__(self):
+        self.peak = self.baseline
+        self.last = self.started
+        self.max_gap = 0.0
+        self.valid = True
+        self.samples = 0
+
+    def record(self, reading, now):
+        gap = now - self.last
+        self.max_gap = max(self.max_gap, gap)
+        self.last = now
+        self.samples += 1
+        if not 0 < gap <= 2 or not reading.can_continue:
+            self.valid = False
+        self.peak = max(self.peak, reading.used)
+        return self.valid
+
+    def report(self, *, completed):
+        return dict(baseline_bytes=self.baseline, peak_bytes=self.peak,
+                    increase_bytes=self.peak - self.baseline, samples=self.samples,
+                    max_gap_seconds=self.max_gap, valid=bool(completed and self.valid and self.samples))
+
+
 def budget(physical, pressure, available, host, vm, zen):
     if physical <= 0 or host <= 0 or vm < 0 or not 0 <= available <= physical or zen < 0:
         raise ValueError('invalid memory sample')
