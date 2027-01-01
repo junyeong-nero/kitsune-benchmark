@@ -28,6 +28,34 @@
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
+  "id": "wap-015",
+  "suite": "webarena-pro",
+  "task_id": "015",
+  "split": "test",
+  "sites": [
+   "acidwave"
+  ],
+  "users": {
+   "acidwave": "aciduser"
+  },
+  "intent": "Search for \"BLACK COFFEE\" and play it. Then check the genre filters and add it to a new playlist named after the verified genre, such as \"VERIFIED_GENRE\".",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-040",
+  "suite": "webarena-pro",
+  "task_id": "040",
+  "split": "test",
+  "sites": [
+   "erp-next"
+  ],
+  "users": {
+   "erp-next": "agent1@erpnext.local"
+  },
+  "intent": "Add the comment “largest mixed order: 20 items.” to the purchase order with the most item rows.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
   "id": "wap-042",
   "suite": "webarena-pro",
   "task_id": "042",
@@ -42,6 +70,34 @@
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
+  "id": "wap-045",
+  "suite": "webarena-pro",
+  "task_id": "045",
+  "split": "test",
+  "sites": [
+   "erp-next"
+  ],
+  "users": {
+   "erp-next": "agent1@erpnext.local"
+  },
+  "intent": "Just based on buying and selling data this year what is the profit (don't look at accounting tab) Just give number (no commas or dollar signs, yes decimals yes negative sign if applicable)",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-047",
+  "suite": "webarena-pro",
+  "task_id": "047",
+  "split": "test",
+  "sites": [
+   "erp-next"
+  ],
+  "users": {
+   "erp-next": "agent2@erpnext.local"
+  },
+  "intent": "Report how many items are currently available in Stock.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
   "id": "wap-057",
   "suite": "webarena-pro",
   "task_id": "057",
@@ -53,6 +109,20 @@
    "firefly": "test@example.com"
   },
   "intent": "For February 2026, set the following budgets: Groceries C$300, Gas & Transportation C$50, Entertainment C$25, Utilities & Bills C$100, Dining Out C$10, Shopping C$40. Then determine which budgets are exceeded and by how much. Report each exceeded budget in the format <Category>: C$XX.XX over, separated by ;.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-059",
+  "suite": "webarena-pro",
+  "task_id": "059",
+  "split": "test",
+  "sites": [
+   "firefly"
+  ],
+  "users": {
+   "firefly": "test@example.com"
+  },
+  "intent": "Check whether the Spotify Premium subscription was paid in December 2025. If no matching transaction exists, create a transaction for it from TD Chequing.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
@@ -98,6 +168,34 @@
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
+  "id": "wap-100",
+  "suite": "webarena-pro",
+  "task_id": "100",
+  "split": "test",
+  "sites": [
+   "mattermost"
+  ],
+  "users": {
+   "mattermost": "admin"
+  },
+  "intent": "Find the latest date mentioned as the deadline for Project Alpha authentication to be working end-to-end.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-126",
+  "suite": "webarena-pro",
+  "task_id": "126",
+  "split": "test",
+  "sites": [
+   "metabase"
+  ],
+  "users": {
+   "metabase": "admin@admin.com"
+  },
+  "intent": "Find the most expensive product and report its name and price in the format: Product; $XXX.XX",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
   "id": "wap-128",
   "suite": "webarena-pro",
   "task_id": "128",
@@ -109,6 +207,20 @@
    "metabase": "admin@admin.com"
   },
   "intent": "Which product category has the most products?",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-138",
+  "suite": "webarena-pro",
+  "task_id": "138",
+  "split": "test",
+  "sites": [
+   "minerva-lite"
+  ],
+  "users": {
+   "minerva-lite": "260123456"
+  },
+  "intent": "Leave the original waitlist and register for an open section of the same subject with the same professor, as long as it fits my schedule. I prefer a section with a meeting time similar to the original waitlisted class.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
@@ -154,6 +266,34 @@
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
+  "id": "wap-152",
+  "suite": "webarena-pro",
+  "task_id": "152",
+  "split": "test",
+  "sites": [
+   "mydrive"
+  ],
+  "users": {
+   "mydrive": "agent1@test.com"
+  },
+  "intent": "Move all Java code in the \"COMP 222\" folder into A1.java, and delete all files except A1.java.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-158",
+  "suite": "webarena-pro",
+  "task_id": "158",
+  "split": "dev",
+  "sites": [
+   "mydrive"
+  ],
+  "users": {
+   "mydrive": "agent1@test.com"
+  },
+  "intent": "Create A4.java in the \"COMP 222\" folder and share the folder with agent2 with edit access.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
   "id": "wap-171",
   "suite": "webarena-pro",
   "task_id": "171",
@@ -165,6 +305,20 @@
    "nextcloud": "maya.patel"
   },
   "intent": "Create /marketing/strategy.md, write today’s date in the format 'date: dd/mm/yyyy', and add the file to favorites.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-179",
+  "suite": "webarena-pro",
+  "task_id": "179",
+  "split": "test",
+  "sites": [
+   "notion"
+  ],
+  "users": {
+   "notion": "demo@webarena.local"
+  },
+  "intent": "Update the my summer vacation page with a one-line summary based on the Travel Budget database that includes the destination with the highest total planned spending, how much of that budget is still unpaid, and how much remains to be spent on activities.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
@@ -210,6 +364,20 @@
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
+  "id": "wap-210",
+  "suite": "webarena-pro",
+  "task_id": "210",
+  "split": "dev",
+  "sites": [
+   "penpot"
+  ],
+  "users": {
+   "penpot": "admin@penpot.local"
+  },
+  "intent": "Create a new file and draw a rectangle. The rectangle should be 200x200 in size, with a radius of 8px applied only to the top-right and bottom-left corners. Set the background color to #dfdfdf and add a 2px stroke with the color #212428.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
   "id": "wap-227",
   "suite": "webarena-pro",
   "task_id": "227",
@@ -235,6 +403,20 @@
    "pipedrive": "admin@local.host"
   },
   "intent": "There are two deals named TechCorp Inc. - Enterprise License Agreement. open the WON one and mark its activity named Initial discovery call as done. Then, find the open one and confirm its stage and value.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-233",
+  "suite": "webarena-pro",
+  "task_id": "233",
+  "split": "dev",
+  "sites": [
+   "pipedrive"
+  ],
+  "users": {
+   "pipedrive": "admin@local.host"
+  },
+  "intent": "Compare the number of open deals in the Lead and Negotiation stages. Then create a new deal titled Benchmark Deal - stage count adjustment in the stage that currently has fewer open deals, linked to TechCorp Inc., with value $7,777 and expected close date 2026-06-07.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  },
  {
@@ -277,6 +459,48 @@
    "x-lite": "techvalueinvestor"
   },
   "intent": "Collect three useful AI agent evaluation posts and follow up with AI Product Pulse",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-300",
+  "suite": "webarena-pro",
+  "task_id": "300",
+  "split": "test",
+  "sites": [
+   "acidwave"
+  ],
+  "users": {
+   "acidwave": "aciduser"
+  },
+  "intent": "Find all albums whose cover contains a cassette tape at first page. Create a playlist named CASSETTE_SET containing all songs from each of those albums.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-308",
+  "suite": "webarena-pro",
+  "task_id": "308",
+  "split": "test",
+  "sites": [
+   "acidwave"
+  ],
+  "users": {
+   "acidwave": "aciduser"
+  },
+  "intent": "Create a playlist out of four folk songs that use the word just.",
+  "source": "McGill-NLP/webarena-pro@42f4a076"
+ },
+ {
+  "id": "wap-309",
+  "suite": "webarena-pro",
+  "task_id": "309",
+  "split": "test",
+  "sites": [
+   "acidwave"
+  ],
+  "users": {
+   "acidwave": "aciduser"
+  },
+  "intent": "Which songs tagged as pop or rock are actually rap.",
   "source": "McGill-NLP/webarena-pro@42f4a076"
  }
 ]

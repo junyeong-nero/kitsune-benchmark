@@ -16,6 +16,6 @@ Source layout:
 | `benchmark.py` | Plans or executes the matrix |
 | `framework/` | One attempt: site reset and login, browser arm, Pi invocation, transcript parsing, grading. `family.py` and `gecko.mjs` set up the `mozilla` and `dh1011` arms |
 | `scripts/` | `kitsune_runtime.py`: private Kitsune bridge + headless Firefox per attempt. `figure.py` (with `figure-icons/`): summary figures (SVG) from reports' metrics CSVs. `mcp_tools_cost.py`: `tools/list` token cost of an MCP server. `wap_manifest.py`: writes the task manifest from the pool of gradable tasks. `wap099_diagnostic.py`: opt-in offline secondary diagnostic for `wap-099` answers (#203). `site_host.sh`, `forward_sites.sh`: site-host bring-up and the agent host's SSH forward ([running](running.md#2-site-host)) |
-| `testset/webarena-pro.json` | 20-task manifest, sampled by site from `webarena-pro-pool.json` (26 tasks on eight sites until 2026-12-02) |
+| `testset/webarena-pro.json` | 36-task manifest, extending the 2026-12-03 20-task set from `webarena-pro-pool.json` (26 tasks on eight sites until 2026-12-02) |
 | `summary.py` | Summaries and shareable CSV from `results.jsonl` |
 | `tests/` | Offline tests |

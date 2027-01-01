@@ -56,10 +56,16 @@ class BenchmarkTests(unittest.TestCase):
     def test_manifest_is_the_seeded_site_sample_of_the_pool(self):
         import subprocess, sys
         with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp)/'manifest.json'
+            base = Path(tmp)/'manifest-20.json'
+            out = Path(tmp)/'manifest-36.json'
             subprocess.run([sys.executable, str(bench.ROOT/'scripts/wap_manifest.py'), str(bench.ROOT/'testset/webarena-pro-pool.json'),
-                            '42f4a076', str(out), '--sample', '20', '--seed', '20261203'], check=True, capture_output=True)
+                            '42f4a076', str(base), '--sample', '20', '--seed', '20261203'], check=True, capture_output=True)
+            subprocess.run([sys.executable, str(bench.ROOT/'scripts/wap_manifest.py'), str(bench.ROOT/'testset/webarena-pro-pool.json'),
+                            '42f4a076', str(out), '--sample', '36', '--base-sample', '20', '--seed', '20261203'], check=True, capture_output=True)
             self.assertEqual(json.loads(out.read_text(encoding='utf-8')), bench.TASKS)
+            base_ids = {t['id'] for t in json.loads(base.read_text(encoding='utf-8'))}
+            self.assertEqual(len(bench.TASKS), 36)
+            self.assertTrue(base_ids.issubset({t['id'] for t in bench.TASKS}))
         self.assertEqual(len({t['sites'][0] for t in bench.TASKS}), 18)
 
     def test_published_four_way_dataset(self):

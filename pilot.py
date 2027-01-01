@@ -1,7 +1,7 @@
 """Plan or run browser pilots outside the WAP matrix."""
 import argparse
 from contextlib import nullcontext
-from importlib import import_module, metadata
+from importlib import metadata
 from importlib.util import find_spec
 import json
 import os
@@ -13,7 +13,7 @@ import tempfile
 import tomllib
 
 import benchmark
-from framework import arms, family, pilot_checkpoint, runner, transcript
+from framework import arms, family, miniwob, pilot_checkpoint, runner, transcript
 from framework.arms import surface
 from framework.launch import launch
 
@@ -192,14 +192,9 @@ def main(argv=None):
     p.add_argument('--resume', action='store_true', help='with --execute, resume the exact plan in --out')
     p.add_argument('--out', type=Path, help='private output directory (required with --execute)')
     tracks = p.add_subparsers(dest='track', required=True)
-    for name, module in [('miniwob', 'framework.miniwob'), ('vwa', 'framework.visualwebarena')]:
-        if find_spec(module) is not None:
-            adapter = import_module(module)
-            sub = tracks.add_parser(name)
-            sub.set_defaults(adapter=adapter)
-            adapter.arguments(sub)
-            if not hasattr(adapter, 'selected'):
-                sub.add_argument('--task', action='append', choices=adapter.TASKS)
+    sub = tracks.add_parser('miniwob')
+    sub.set_defaults(adapter=miniwob)
+    miniwob.arguments(sub)
     args = p.parse_args(argv)
     if args.resume and not args.execute:
         p.error('--resume requires --execute')
