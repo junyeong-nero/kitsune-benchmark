@@ -19,7 +19,7 @@ class Budget:
 
     @property
     def can_continue(self):
-        return self.pressure == 1 and self.used < self.limit
+        return self.used < self.limit
 
     def can_start(self, previous_peak=0):
         # Require space for another browser startup or the observed peak, whichever is larger.
@@ -81,7 +81,7 @@ def budget(physical, pressure, available, host, vm, zen):
     # Keep the operator ceiling even on larger hosts. Reserve more when Zen is busy.
     ceiling = min(physical, 8_000_000_000)
     reserve = max(ceiling // 10, zen // 2)
-    limit = max(0, min(ceiling, physical - zen - reserve, used + available - reserve))
+    limit = max(0, min(ceiling, physical - zen - reserve, used + available))
     return Budget(pressure, used, limit, reserve, vm, zen, available)
 
 

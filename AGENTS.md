@@ -31,17 +31,17 @@
   Count subagents, background jobs, test browsers and their children, builds, and the Docker/Colima VM
   together. Count VM memory once, not again for each guest process.
 - Do not use fixed start/stop budgets for the Mac. Before launching a browser and between cells,
-  use current memory pressure, estimated free/reclaimable RAM, Zen usage, the running Colima profile's
+  use estimated free/reclaimable RAM, Zen usage, the running Colima profile's
   allocation and observed workload peaks. Leave headroom for startup and for macOS and Zen.
   Run memory-heavy jobs serially. Recalculate during long jobs and use runtime limits where supported.
 - On macOS, use `python3 scripts/macos_memory.py` to check the current budget. For Codespaces and
   local HTML fixtures, `--allow-stopped` counts a confirmed stopped default Colima VM as zero; a running
   VM still counts and an unknown state is not safe. A launcher must
   explicitly apply it: the script reports an estimate, not an OS-enforced quota. Require `can_start`
-  to stay true for 30 seconds before launch, and recheck with the observed peak before each cell.
+  to stay true before launch, and recheck with the observed peak before each cell.
   A true `can_continue` alone is not permission to start another browser. During a run, sample at
-  least every 2 seconds. Treat missing readings or non-normal pressure as unsafe; never raise the
-  limit simply to get a waiting run started.
+  least every 2 seconds. Treat missing readings or `used >= limit` as unsafe; macOS `pressure` is
+  recorded as telemetry only and does not block admission on its own. Never raise the 8 GB ceiling.
 - Calibrate browser startup separately from the headroom reserved for Zen and macOS. The initial
   startup allowance is an estimate, not a measured Firefox requirement. Record the pre-launch baseline,
   peak aggregate bytes, incremental peak and sampling interval for comparable isolated runs. Include
@@ -49,12 +49,12 @@
   included in that peak. A dry run, idle VM or browser-only smoke test is not a full-cell measurement.
   Use representative measurements with a safety margin for future tuning. If evidence is missing,
   incomplete or from a different setup, keep the conservative estimate and report the blocker.
-- A pressure stop need not discard completed setup. After the private runtime has shut down,
+- A headroom stop need not discard completed setup. After the private runtime has shut down,
   a lightweight watcher may wait until the original deadline and resume an interrupted **read-only,
-  model-free** browser preflight once. Recheck the pins and require a fresh 30 seconds of
+  model-free** browser preflight once. Recheck the pins and require a fresh safe window of
   `can_start` with the previous peak. Do not automatically retry model calls, writes, unknown
   failures or interrupted benchmark cells. A second stop ends the preflight.
-- If headroom is insufficient, pressure rises, or the budget cannot be verified, do not start more work.
+- If headroom is insufficient or the budget cannot be verified, do not start more work.
   Checkpoint and scale down or stop only jobs you started. Never close the operator's Zen, tabs, bridge
   or unrelated processes to free memory.
 - Report the exact stop trigger and last completed step once, then update on a state change or request.

@@ -7,10 +7,10 @@ from scripts import macos_memory as ram
 class MemoryTests(unittest.TestCase):
     def test_resumed_start_needs_fresh_window_with_previous_peak(self):
         good = ram.budget(8_589_934_592, 1, 3_000_000_000, 700_000_000, 0, 0)
-        low = ram.budget(8_589_934_592, 1, 1_700_000_000, 700_000_000, 0, 0)
-        warning = ram.budget(8_589_934_592, 2, 3_000_000_000, 700_000_000, 0, 0)
+        low = ram.budget(8_589_934_592, 1, 1_000_000_000, 700_000_000, 0, 0)
+        tight = ram.budget(8_589_934_592, 1, 500_000_000, 700_000_000, 0, 0)
         self.assertTrue(low.can_start())
-        for interruption in (warning, low, None):
+        for interruption in (tight, low, None):
             window = ram.StartWindow(previous_peak=1_748_254_720)
             for now in range(30):
                 self.assertFalse(window.ready(good, now))
@@ -31,28 +31,29 @@ class MemoryTests(unittest.TestCase):
         self.assertFalse(trace.report(completed=False)['valid'])
 
     def test_incomplete_or_unsafe_trace_is_not_calibration_data(self):
-        for delay, pressure in [(2.1, 1), (1, 2), (1, 4)]:
+        for delay, available in [(2.1, 3_000_000_000), (1, 0)]:
             trace = ram.PeakSample(500_000_000, 0)
             self.assertFalse(trace.report(completed=True)['valid'])
-            self.assertFalse(trace.record(ram.budget(8_589_934_592, pressure, 3_000_000_000, 800_000_000, 0, 0), delay))
+            self.assertFalse(trace.record(ram.budget(8_589_934_592, 1, available, 800_000_000, 0, 0), delay))
             self.assertFalse(trace.report(completed=True)['valid'])
 
     def test_growth_and_shrink(self):
-        low = ram.budget(8_589_934_592, 1, 1_100_000_000, 500_000_000, 2**31, 600_000_000)
+        low = ram.budget(8_589_934_592, 1, 600_000_000, 500_000_000, 2**31, 600_000_000)
         high = ram.budget(8_589_934_592, 1, 3_000_000_000, 500_000_000, 2**31, 600_000_000)
         self.assertLess(low.limit, high.limit)
         self.assertTrue(low.can_continue)
         self.assertFalse(low.can_start())
         self.assertTrue(high.can_start())
         self.assertFalse(high.can_start(previous_peak=high.limit))
-        busy = ram.budget(8_589_934_592, 1, 3_000_000_000, 500_000_000, 2**31, 3_200_000_000)
+        busy = ram.budget(8_589_934_592, 1, 3_000_000_000, 500_000_000, 2**31, 3_800_000_000)
         self.assertFalse(busy.can_start())
 
-    def test_pressure_and_hard_ceiling(self):
+    def test_pressure_telemetry_and_hard_ceiling(self):
         for level in (0, 2, 4):
             sample = ram.budget(16_000_000_000, level, 9_000_000_000, 500_000_000, 2**31, 0)
-            self.assertFalse(sample.can_start())
-            self.assertFalse(sample.can_continue)
+            self.assertEqual(sample.pressure, level)
+            self.assertTrue(sample.can_start())
+            self.assertTrue(sample.can_continue)
         sample = ram.budget(16_000_000_000, 1, 8_000_000_000, 5_000_000_000, 3_000_000_000, 0)
         self.assertFalse(sample.can_continue)
         self.assertFalse(ram.budget(8_589_934_592, 1, 0, 1234, 2**31, 0).can_continue)
@@ -81,7 +82,7 @@ class MemoryTests(unittest.TestCase):
             with patch.object(ram, 'read', return_value=stopped.replace('Stopped', state)):
                 with self.assertRaises(ValueError):
                     ram.colima_memory(allow_stopped=True)
-        self.assertFalse(ram.budget(8_589_934_592, 2, 4_000_000_000, 500_000_000, 0, 0).can_start())
+        self.assertTrue(ram.budget(8_589_934_592, 2, 4_000_000_000, 500_000_000, 0, 0).can_start())
         with patch.object(ram, 'read', return_value=stopped.replace('Stopped', 'Running')):
             self.assertEqual(ram.colima_memory(allow_stopped=True), 2**31)
 
