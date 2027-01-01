@@ -22,8 +22,11 @@
   pause and report it. Do not raise spending limits, start paid infrastructure or fall back to local
   Colima without explicit approval. A new billing month alone is not proof that the quota reset.
 
-## RAM budget: protect the operator's Zen browser
+## RAM budget: run alongside the operator's Zen browser
 
+- **Assume Zen stays open.** Its presence is not a reason to delay a benchmark or ask the operator
+  to close tabs. When the checks below pass, proceed without another confirmation. If they fail,
+  check the launcher and benchmark-owned processes first, not the operator's browsing session.
 - Keep **aggregate agent workload RAM strictly below 8 GB (8,000,000,000 bytes)**, not 8 GB per process.
   Count subagents, background jobs, test browsers and their children, builds, and the Docker/Colima VM
   together. Count VM memory once, not again for each guest process.
@@ -53,7 +56,11 @@
   failures or interrupted benchmark cells. A second stop ends the preflight.
 - If headroom is insufficient, pressure rises, or the budget cannot be verified, do not start more work.
   Checkpoint and scale down or stop only jobs you started. Never close the operator's Zen, tabs, bridge
-  or unrelated processes to free memory. Report the blocker rather than pushing through it.
+  or unrelated processes to free memory.
+- Report the exact stop trigger and last completed step once, then update on a state change or request.
+  Distinguish a launcher refusing admission, a macOS pressure warning, a measured limit violation and
+  an actual OOM. None alone identifies Zen as the cause. Say whether a watcher is live, what it can
+  resume, and whether any model cells ran. Never describe preflight as benchmark progress.
 
 ## The operator's Kitsune bridge is not a benchmark leftover
 
