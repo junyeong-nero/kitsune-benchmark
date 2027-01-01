@@ -15,7 +15,8 @@ SITES=(acidwave:9401 mydrive:6001 erp-next:9201 firefly:4801 metabase:6101 penpo
 
 if [ "${CODESPACES:-}" = true ] || [ -d /workspaces ]; then
   echo "Codespace: containerd's storage goes to $STORE_IMG"
-  if ! mountpoint -q "$STORE_DIR"; then
+  loop=$(sudo losetup -j "$STORE_IMG" 2>/dev/null | cut -d: -f1 | head -n1 || true)
+  if [ -z "$loop" ] || [ "$(findmnt -no SOURCE "$STORE_DIR" 2>/dev/null || true)" != "$loop" ]; then
     sudo pkill -x dockerd || true; sudo pkill -x containerd || true; sleep 3; sudo rm -f /var/run/docker.pid
     if [ ! -f "$STORE_IMG" ]; then
       sudo truncate -s 90G "$STORE_IMG.new" && sudo mkfs.ext4 -q -F "$STORE_IMG.new"
