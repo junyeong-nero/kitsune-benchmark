@@ -1,15 +1,15 @@
 # Kitsune browser benchmark
 
-The main benchmark runs on [WebArena-Pro](https://github.com/McGill-NLP/webarena-pro). Separate
-[MiniWoB++ and VisualWebArena pilots](docs/pilots.md) test individual interactions and visual tasks.
-The matrix and results below are WebArena-Pro only.
+The main benchmark runs on [WebArena-Pro](https://github.com/McGill-NLP/webarena-pro) (36 tasks). A separate
+[MiniWoB++ pilot](docs/pilots.md) (36 tasks with `--all-tasks`) tests individual interactions and visual tasks.
+The two 36-task tracks are paired in size but reported separately; the matrix and results below are WebArena-Pro only.
 
 | | |
 | --- | --- |
 | **Tools (arms)** | Four-way: Aside CLI REPL · EgoLite CLI · Playwright MCP · Kitsune MCP. DevTools & other Firefox MCP servers: Chrome DevTools MCP · `mozilla/firefox-mcp` · `dh1011/firefox-mcp` |
 | **Agent** | Pi (`pi --mode json`) on `claude-opus-5-5` (override with `--model provider/id[:thinking]`) |
-| **Tasks** | 20 WebArena-Pro tasks, a sample stratified over 18 sites (15 test, 5 dev), set on 2026-12-03 |
-| **Total** | 20 × 7 = **140 attempts** on macOS; 20 × 5 = **100** on Windows or Linux (no Aside or EgoLite) |
+| **Tasks** | 36 WebArena-Pro tasks, a sample stratified over 18 sites (28 test, 8 dev), extending the 2026-12-03 20-task set |
+| **Total** | 36 × 7 = **252 attempts** on macOS; 36 × 5 = **180** on Windows or Linux (no Aside or EgoLite) |
 | **Hosts** | Agent host: macOS, Windows or Linux. Site host: Linux with Docker |
 
 Attempts run serially and the starting arm rotates by task. Codex is not in the matrix. The separate local fixture

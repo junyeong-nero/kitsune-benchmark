@@ -2,25 +2,26 @@
 
 [Documentation index](README.md) · [Project README](../README.md)
 
-`benchmark.py` plans or executes one serial matrix: 20 WebArena-Pro tasks × 7 browser arms on Pi
-(`claude-opus-5-5` by default; override with `--model`), **140 attempts**.
+`benchmark.py` plans or executes one serial matrix: 36 WebArena-Pro tasks × 7 browser arms on Pi
+(`claude-opus-5-5` by default; override with `--model`), **252 attempts**.
 
 | Arms | Where |
 | --- | --- |
 | Aside, EgoLite | macOS agent host only (signed apps) |
 | Playwright MCP, Kitsune, Chrome DevTools MCP, `mozilla/firefox-mcp`, `dh1011/firefox-mcp` | macOS, Windows or Linux agent host |
 
-On Windows or Linux the default plan has the five portable arms: **100 attempts**. The local fixture track
+On Windows or Linux the default plan has the five portable arms: **180 attempts**. The local fixture track
 (`local.py`, 12 loopback pages) was retired on 2026-12-02; its reports stay in [results](results/README.md).
 
-**Task set (2026-12-03): 20 tasks, a sample stratified over 18 sites; 15 test, 5 dev.**
+**Task set: 36 tasks, a sample stratified over 18 sites; 28 test, 8 dev (paired in size with MiniWoB++'s 36-task `--all-tasks` set).**
 
 - **Pool.** WebArena-Pro has 400 tasks on 20 sites. This harness grades only tasks whose every rubric node starts with
   a server-state or exact-answer check: 116 tasks, 85 of them on a single site
   ([pool](../testset/webarena-pro-pool.json)). `yt-lite` and `immich` have no such single-site task.
-- **Sample.** Every site gets one task; the two remaining seats go by largest remainder to the sites with the most
-  tasks (acidwave and mydrive, 2 each). Tasks within a site are drawn with a fixed seed:
-  `python3 scripts/wap_manifest.py testset/webarena-pro-pool.json 42f4a076 testset/webarena-pro.json --sample 20 --seed 20261203`.
+- **Sample.** Every site gets at least one task; remaining seats go by largest remainder in proportion to each site's
+  single-site pool size. To preserve continuity with the 2026-12-03 20-task set, all 20 original tasks are kept and 16
+  additional tasks are drawn with the same fixed seed:
+  `python3 scripts/wap_manifest.py testset/webarena-pro-pool.json 42f4a076 testset/webarena-pro.json --sample 36 --base-sample 20 --seed 20261203`.
   No tool's results were used.
 - **Why it changed.** The first set had 26 tasks on eight sites. In nine runs, 12 passed on every arm every time and
   13 failed on every arm every time; only `wap-077` changed, on the wording of the agent's answer. Eight of the 20
