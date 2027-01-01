@@ -31,7 +31,9 @@
   use current memory pressure, estimated free/reclaimable RAM, Zen usage, the running Colima profile's
   allocation and observed workload peaks. Leave headroom for startup and for macOS and Zen.
   Run memory-heavy jobs serially. Recalculate during long jobs and use runtime limits where supported.
-- On macOS, use `python3 scripts/macos_memory.py` to check the current budget. A launcher must
+- On macOS, use `python3 scripts/macos_memory.py` to check the current budget. For Codespaces and
+  local HTML fixtures, `--allow-stopped` counts a confirmed stopped default Colima VM as zero; a running
+  VM still counts and an unknown state is not safe. A launcher must
   explicitly apply it: the script reports an estimate, not an OS-enforced quota. Require `can_start`
   to stay true for 30 seconds before launch, and recheck with the observed peak before each cell.
   A true `can_continue` alone is not permission to start another browser. During a run, sample at

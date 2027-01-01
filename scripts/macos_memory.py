@@ -27,7 +27,7 @@ class Budget:
 
 
 def budget(physical, pressure, available, host, vm, zen):
-    if min(physical, vm, host) <= 0 or not 0 <= available <= physical or zen < 0:
+    if physical <= 0 or host <= 0 or vm < 0 or not 0 <= available <= physical or zen < 0:
         raise ValueError('invalid memory sample')
     used = host + vm
     # Keep the operator ceiling even on larger hosts. Reserve more when Zen is busy.
@@ -73,9 +73,13 @@ def read(*args):
     return subprocess.check_output(args, text=True, timeout=3, stderr=subprocess.DEVNULL).strip()
 
 
-def colima_memory():
+def colima_memory(*, allow_stopped=False):
     profiles = [json.loads(line) for line in read('colima', 'list', '--json').splitlines()]
-    vm, = [p for p in profiles if p['name'] == 'default' and p['status'] == 'Running' and p['runtime'] == 'docker']
+    vm, = [p for p in profiles if p['name'] == 'default']
+    if allow_stopped and vm['status'] == 'Stopped' and vm.get('runtime') == 'docker':
+        return 0
+    if vm['status'] != 'Running' or vm['runtime'] != 'docker' or int(vm['memory']) <= 0:
+        raise ValueError('cannot verify running Colima allocation')
     return int(vm['memory'])
 
 
@@ -86,5 +90,8 @@ def sample(vm):
 
 
 if __name__ == '__main__':
-    current = sample(colima_memory())
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--allow-stopped', action='store_true', help='Remote or fixture runs only: count a verified stopped Colima VM as zero.')
+    current = sample(colima_memory(allow_stopped=parser.parse_args().allow_stopped))
     print(json.dumps({**vars(current), 'can_start': current.can_start(), 'can_continue': current.can_continue}))

@@ -39,6 +39,20 @@ class MemoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ram.process_bytes(table, 55)
 
+    def test_remote_runs_require_positive_evidence_of_shutdown(self):
+        stopped = '{"name":"default","status":"Stopped","runtime":"docker","memory":2147483648}'
+        with patch.object(ram, 'read', return_value=stopped):
+            self.assertEqual(ram.colima_memory(allow_stopped=True), 0)
+            with self.assertRaises(ValueError):
+                ram.colima_memory()
+        for state in ('Starting', 'Unknown'):
+            with patch.object(ram, 'read', return_value=stopped.replace('Stopped', state)):
+                with self.assertRaises(ValueError):
+                    ram.colima_memory(allow_stopped=True)
+        self.assertFalse(ram.budget(8_589_934_592, 2, 4_000_000_000, 500_000_000, 0, 0).can_start())
+        with patch.object(ram, 'read', return_value=stopped.replace('Stopped', 'Running')):
+            self.assertEqual(ram.colima_memory(allow_stopped=True), 2**31)
+
     def test_colima_allocation_from_running_default(self):
         with patch.object(ram, 'read', return_value='{"status":"Running","name":"default","runtime":"docker","memory":3221225472}'):
             self.assertEqual(ram.colima_memory(), 3 * 1024**3)
