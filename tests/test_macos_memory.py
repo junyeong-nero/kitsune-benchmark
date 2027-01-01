@@ -5,6 +5,22 @@ from scripts import macos_memory as ram
 
 
 class MemoryTests(unittest.TestCase):
+    def test_resumed_start_needs_fresh_window_with_previous_peak(self):
+        good = ram.budget(8_589_934_592, 1, 3_000_000_000, 700_000_000, 0, 0)
+        low = ram.budget(8_589_934_592, 1, 1_700_000_000, 700_000_000, 0, 0)
+        warning = ram.budget(8_589_934_592, 2, 3_000_000_000, 700_000_000, 0, 0)
+        self.assertTrue(low.can_start())
+        for interruption in (warning, low, None):
+            window = ram.StartWindow(previous_peak=1_748_254_720)
+            for now in range(30):
+                self.assertFalse(window.ready(good, now))
+            if interruption is not None:
+                self.assertFalse(window.ready(interruption, 30))
+            for now in range(32, 62):
+                self.assertFalse(window.ready(good, now))
+            self.assertTrue(window.ready(good, 62))
+            self.assertFalse(ram.StartWindow(window.previous_peak).ready(good, 63))
+
     def test_peak_does_not_double_count_baseline(self):
         trace = ram.PeakSample(900_000_000, 10.0)
         for i, used in enumerate((1_150_000_000, 1_420_000_000, 960_000_000), 1):

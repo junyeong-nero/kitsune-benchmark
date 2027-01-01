@@ -46,6 +46,11 @@
   included in that peak. A dry run, idle VM or browser-only smoke test is not a full-cell measurement.
   Use representative measurements with a safety margin for future tuning. If evidence is missing,
   incomplete or from a different setup, keep the conservative estimate and report the blocker.
+- A pressure stop need not discard completed setup. After the private runtime has shut down,
+  a lightweight watcher may wait until the original deadline and resume an interrupted **read-only,
+  model-free** browser preflight once. Recheck the pins and require a fresh 30 seconds of
+  `can_start` with the previous peak. Do not automatically retry model calls, writes, unknown
+  failures or interrupted benchmark cells. A second stop ends the preflight.
 - If headroom is insufficient, pressure rises, or the budget cannot be verified, do not start more work.
   Checkpoint and scale down or stop only jobs you started. Never close the operator's Zen, tabs, bridge
   or unrelated processes to free memory. Report the blocker rather than pushing through it.

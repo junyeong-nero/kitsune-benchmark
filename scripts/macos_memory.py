@@ -27,6 +27,25 @@ class Budget:
 
 
 @dataclass
+class StartWindow:
+    """A new launch, including a resumed preflight, needs its own uninterrupted safe window."""
+    previous_peak: int
+    since: float | None = None
+    last: float | None = None
+
+    def ready(self, reading, now):
+        if self.last is not None and not 0 < now - self.last <= 2:
+            self.since = None
+        self.last = now
+        if not reading.can_start(self.previous_peak):
+            self.since = None
+            return False
+        if self.since is None:
+            self.since = now
+        return now - self.since >= 30
+
+
+@dataclass
 class PeakSample:
     """Track one workload from its pre-launch baseline. Never use a partial trace for tuning."""
     baseline: int
