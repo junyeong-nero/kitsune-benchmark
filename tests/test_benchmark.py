@@ -421,3 +421,36 @@ class BenchmarkTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('figure', bench.ROOT/'scripts/figure.py')
         figure = importlib.util.module_from_spec(spec); spec.loader.exec_module(figure)
         self.assertEqual(figure.summarize(old_rows, 'claude', cost_exclude=('d',))['kitsune']['mean_input_tokens'], 150)
+
+    def test_kitsune_settings_forwards_opt_in_server_env(self):
+        runtime_env = {
+            'BENCH_KITSUNE': '/fake/kitsune',
+            'BENCH_KITSUNE_HTTP_PORT': '51001',
+            'BENCH_KITSUNE_WS_PORT': '51002',
+            'BENCH_KITSUNE_HOME': '/tmp/fake-home',
+            'BENCH_KITSUNE_TOKEN': 'tok',
+            'revision': '941c886',
+        }
+        class FakeProc:
+            def poll(self): return None
+            def terminate(self): pass
+            def wait(self, timeout=None): return 0
+        def fake_popen(argv, *args, **kwargs):
+            folder = Path(argv[3])
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / 'env.json').write_text(json.dumps(runtime_env), encoding='utf-8')
+            return FakeProc()
+        base = {'BENCH_KITSUNE_CHECKOUT': '/fake/checkout', 'KITSUNE_HELPERS': '1'}
+        with patch.object(bench.subprocess, 'Popen', side_effect=fake_popen):
+            with patch.dict('os.environ', base, clear=True):
+                with bench.settings({'arm': 'kitsune'}) as cfg:
+                    self.assertNotIn('KITSUNE_COMPACT_OPERATIONS', cfg['env'])
+                    self.assertNotIn('KITSUNE_OMIT_UNCHANGED_PREVIEWS', cfg['env'])
+                    self.assertNotIn('KITSUNE_HELPERS', cfg['env'])
+            with patch.dict('os.environ', {**base, 'KITSUNE_COMPACT_OPERATIONS': '1',
+                                           'KITSUNE_OMIT_UNCHANGED_PREVIEWS': '1'}, clear=True):
+                with bench.settings({'arm': 'kitsune'}) as cfg:
+                    self.assertEqual(cfg['env']['KITSUNE_COMPACT_OPERATIONS'], '1')
+                    self.assertEqual(cfg['env']['KITSUNE_OMIT_UNCHANGED_PREVIEWS'], '1')
+                    self.assertNotIn('KITSUNE_HELPERS', cfg['env'])
+
