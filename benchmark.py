@@ -35,6 +35,8 @@ REMOTE_STEPS = ('preflight', 'ssh_probe', 'prepare', 'grade')  # run over BENCH_
 # Core's port-mode site URLs (wap_core.py tasks), the ports BENCH_WAP_SSH forwards; the preflight GETs each planned site.
 SITE_URLS = {site: url for task in json.loads((ROOT / 'testset/webarena-pro-pool.json').read_text(encoding='utf-8'))
              for site, url in task['urls'].items()}
+# Opt-in Kitsune MCP server env vars forwarded from the benchmark host environment when explicitly set.
+KITSUNE_SERVER_ENV = ('KITSUNE_COMPACT_OPERATIONS', 'KITSUNE_OMIT_UNCHANGED_PREVIEWS')
 SITE_TIMEOUT = 10
 
 
@@ -85,8 +87,13 @@ def settings(cell, logs=None):
                 env = json.loads((folder / 'env.json').read_text(encoding='utf-8'))
                 if 'kitsune_revision' in cell and env['revision'] != cell['kitsune_revision']:
                     raise RuntimeError('private Kitsune revision differs from the recorded checkout')
-            yield {'command': env['BENCH_KITSUNE'], 'env': {k.removeprefix('BENCH_'): env[k] for k in
-                   ('BENCH_KITSUNE_HTTP_PORT', 'BENCH_KITSUNE_WS_PORT', 'BENCH_KITSUNE_HOME', 'BENCH_KITSUNE_TOKEN')} | {'KITSUNE_NO_BRIDGE_RESTART': '1'}}
+            server_env = {k.removeprefix('BENCH_'): env[k] for k in
+                          ('BENCH_KITSUNE_HTTP_PORT', 'BENCH_KITSUNE_WS_PORT', 'BENCH_KITSUNE_HOME', 'BENCH_KITSUNE_TOKEN')}
+            server_env['KITSUNE_NO_BRIDGE_RESTART'] = '1'
+            for key in KITSUNE_SERVER_ENV:
+                if value := os.environ.get(key):
+                    server_env[key] = value
+            yield {'command': env['BENCH_KITSUNE'], 'env': server_env}
         finally:
             if logs:
                 audit(folder, logs)
